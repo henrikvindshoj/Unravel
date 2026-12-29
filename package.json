@@ -1,23 +1,29 @@
 {
   "name": "unravel-workspace",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "dev": "pnpm --filter @unravel/web dev",
-    "typecheck": "tsc --noEmit -p packages/engine && tsc --noEmit -p apps/web",
+    "typecheck": "tsc --noEmit -p packages/engine && tsc --noEmit -p apps/web && tsc --noEmit -p tests",
     "build": "pnpm typecheck && pnpm --filter @unravel/engine build && pnpm --filter @unravel/web build",
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint packages apps"
+    "lint": "eslint packages apps tests playwright.config.ts vitest.config.ts",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.19.5",
     "ajv": "^8.17.1",
     "eslint": "^10.17.0",
+    "jsdom": "^27.4.0",
+    "msw": "^2.15.0",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
