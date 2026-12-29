@@ -57,6 +57,12 @@ graph.upsertRelationship({
 });
 ```
 
+### Command history
+
+Each session retains one timeline of UTF-8 encoded JSON deltas with a cursor. The default limits are 100 commands and 16 MiB of payload across undo and redo. A new edit discards the redo branch before evicting the oldest commands. An oversized edit commits, clears the timeline and flags the historyChanged event so clients can explain why the edit has no inverse.
+
+Each delta stores the previous and next normalized record and its insertion order. Entity removal includes incident links. Undo applies inverses in reverse order. Redo uses the recorded data without a connector. A batch publishes one transaction with the net changes by typed identity. Selection, camera and inspection do not create commands. Removing a selected entity prunes the selection, and restoring it leaves it unselected.
+
 ### Relationship routing
 
 With card display enabled, `display.relationships` maps relationship types to display settings. Each label can interpolate fields from the relationship record, for example `{{amount}} DKK`. Set `directed` to draw an arrow at the target, `style` to `solid` or `dashed`, and optionally `color` to a six-digit hex colour. Unconfigured links use a solid theme stroke without a label or arrow.

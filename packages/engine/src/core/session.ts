@@ -1,3 +1,12 @@
+import { CommandHistory, type HistoryOptions } from "./history.js";
+import {
+  apply,
+  replay,
+  reverse,
+  summarize,
+  type Delta,
+  type GraphEdit,
+} from "./edits.js";
 import {
   GraphStore,
   type GraphKey,
@@ -12,9 +21,16 @@ type Operation =
   | "upsertRelationship"
   | "removeEntity"
   | "removeRelationship"
+  | "batch"
   | "select";
 
 export interface GraphEvents {
+  historyChanged: {
+    canUndo: boolean;
+    canRedo: boolean;
+    bytes: number;
+    oversized: boolean;
+  };
   graphChanged: {
     transactionId: number;
     added: ChangeKey[];
@@ -42,11 +58,16 @@ function linkKey({ key, from, to }: RelationshipKey): RelationshipKey {
 
 /** One mounted engine owns one session. Mutations commit before delivery. */
 export class GraphSession {
+  readonly #history: CommandHistory<Delta[]>;
+  constructor(options?: HistoryOptions) {
+    this.#history = new CommandHistory(options);
+  }
   #store = new GraphStore();
   #selected: GraphKey[] = [];
   #transaction = 0;
   #disposed = false;
   readonly #listeners: Subscriptions = {
+    historyChanged: new Set(),
     graphChanged: new Set(),
     entitySelected: new Set(),
     relationshipDiscovered: new Set(),
@@ -106,16 +127,84 @@ export class GraphSession {
     }
   }
 
-  #change(kind: "added" | "changed" | "removed", keys: ChangeKey[]) {
+  get history() {
+    return this.#history.state;
+  }
+
+  clearHistory() {
+    this.#active();
+    this.#history.clear();
+    this.#emit("historyChanged", { ...this.history, oversized: false });
+  }
+
+  #publish(changes: Delta[], oversized = false) {
     const transactionId = ++this.#transaction;
-    this.#emit("graphChanged", {
+    const event: GraphEvents["graphChanged"] = {
       transactionId,
       added: [],
       changed: [],
       removed: [],
-      [kind]: keys,
-    });
-    return transactionId;
+    };
+    const discovered: Relationship[] = [];
+    for (const { before, after } of summarize(changes)) {
+      if (!before && !after) continue;
+      const item = after ?? before!;
+      const key = "from" in item ? linkKey(item) : item.key;
+      if (!after) event.removed.push(key);
+      else if (before) event.changed.push(key);
+      else {
+        event.added.push(key);
+        if ("from" in after) discovered.push(after);
+      }
+    }
+    // Report removed vertices before their incident links.
+    event.removed.sort((a, b) => Number("from" in a) - Number("from" in b));
+    this.#emit("graphChanged", event);
+    for (const relationship of discovered)
+      this.#emit("relationshipDiscovered", { transactionId, relationship });
+    if (event.removed.length)
+      this.#setSelection(
+        this.#selected.filter((k) => this.#store.getEntity(k)),
+      );
+    this.#emit("historyChanged", { ...this.history, oversized });
+  }
+
+  #step(direction: "undo" | "redo") {
+    this.#active();
+    const command = this.#history.step(direction);
+    if (!command) return false;
+    const changes = direction === "undo" ? reverse(command) : command;
+    replay(this.#store, changes);
+    this.#publish(changes);
+    return true;
+  }
+  undo() {
+    return this.#step("undo");
+  }
+  redo() {
+    return this.#step("redo");
+  }
+
+  #commit(edits: readonly GraphEdit[]) {
+    const changes: Delta[] = [];
+    let first: ReturnType<typeof apply>;
+    let oversized = false;
+    try {
+      for (const [i, edit] of edits.entries()) {
+        const previous = apply(this.#store, changes, edit);
+        if (!i) first = previous;
+      }
+      if (changes.length) oversized = this.#history.push(changes);
+    } catch (error) {
+      replay(this.#store, reverse(changes));
+      throw error;
+    }
+    if (changes.length) this.#publish(changes, oversized);
+    return first;
+  }
+
+  batch(edits: readonly GraphEdit[]) {
+    this.#run("batch", () => this.#commit(edits));
   }
 
   entityKeys() {
@@ -129,48 +218,40 @@ export class GraphSession {
   }
 
   upsertEntity(entity: Entity) {
-    return this.#run("upsertEntity", () => {
-      const previous = this.#store.upsertEntity(entity);
-      this.#change(previous ? "changed" : "added", [entity.key]);
-      return previous;
-    });
+    return this.#run(
+      "upsertEntity",
+      () =>
+        this.#commit([{ operation: "upsertEntity", entity }]) as
+          Entity | undefined,
+    );
   }
 
-  upsertRelationship(link: Relationship) {
-    return this.#run("upsertRelationship", () => {
-      const previous = this.#store.upsertRelationship(link);
-      const transactionId = this.#change(previous ? "changed" : "added", [
-        linkKey(link),
-      ]);
-      if (!previous)
-        this.#emit("relationshipDiscovered", {
-          transactionId,
-          relationship: link,
-        });
-      return previous;
-    });
+  upsertRelationship(relationship: Relationship) {
+    return this.#run(
+      "upsertRelationship",
+      () =>
+        this.#commit([{ operation: "upsertRelationship", relationship }]) as
+          Relationship | undefined,
+    );
   }
 
   removeRelationship(key: RelationshipKey) {
-    return this.#run("removeRelationship", () => {
-      const removed = this.#store.removeRelationship(key);
-      if (removed) this.#change("removed", [linkKey(removed)]);
-      return removed;
-    });
+    return this.#run(
+      "removeRelationship",
+      () =>
+        this.#commit([{ operation: "removeRelationship", key }]) as
+          Relationship | undefined,
+    );
   }
 
   removeEntity(key: GraphKey) {
-    return this.#run("removeEntity", () => {
-      const removed = this.#store.removeEntity(key);
-      if (removed) {
-        this.#change("removed", [
-          removed.entity.key,
-          ...removed.relationships.map(linkKey),
-        ]);
-        this.#setSelection(this.#selected.filter((k) => !same(k, key)));
-      }
-      return removed;
-    });
+    return this.#run(
+      "removeEntity",
+      () =>
+        this.#commit([{ operation: "removeEntity", key }]) as ReturnType<
+          GraphStore["removeEntity"]
+        >,
+    );
   }
 
   selection() {
@@ -203,6 +284,7 @@ export class GraphSession {
     if (this.#disposed) return;
     this.#disposed = true;
     for (const listeners of Object.values(this.#listeners)) listeners.clear();
+    this.#history.clear();
     this.#selected = [];
     this.#store = new GraphStore();
   }

@@ -40,10 +40,31 @@ interface Vertex {
   incident: Set<string>;
 }
 
+// Module-internal hook for retaining insertion order across undo and rollback.
+// Stable ordinals avoid scanning all edges once per incident link on deletion.
+export const insertionOrder = Symbol("insertionOrder");
+
 /** Synchronous store for normalized records. Internal references never escape. */
 export class GraphStore {
   readonly #vertices = new Map<string, Vertex>();
   readonly #links = new Map<string, Relationship>();
+
+  readonly #order = new WeakMap<Entity, number>();
+  #next = 0;
+
+  [insertionOrder](key: GraphKey | RelationshipKey, restore?: number) {
+    const value =
+      "from" in key
+        ? this.#links.get(linkIdentity(key))
+        : this.#vertices.get(identity(key))?.entity;
+    if (!value) return -1;
+    if (restore !== undefined) this.#order.set(value, restore);
+    return this.#order.get(value)!;
+  }
+
+  #ordered<T extends Entity>(items: T[]) {
+    return items.sort((a, b) => this.#order.get(a)! - this.#order.get(b)!);
+  }
 
   get entityCount() {
     return this.#vertices.size;
@@ -64,7 +85,7 @@ export class GraphStore {
     const vertex = this.#vertices.get(identity(key));
     if (!vertex) return [];
     return structuredClone(
-      Array.from(vertex.incident, (id) => this.#links.get(id)!),
+      this.#ordered(Array.from(vertex.incident, (id) => this.#links.get(id)!)),
     );
   }
 
@@ -72,8 +93,13 @@ export class GraphStore {
   upsertEntity(entity: Entity): Entity | undefined {
     const id = identity(entity.key);
     const previous = this.#vertices.get(id);
+    const copy = structuredClone(entity);
+    this.#order.set(
+      copy,
+      previous ? this.#order.get(previous.entity)! : this.#next++,
+    );
     this.#vertices.set(id, {
-      entity: structuredClone(entity),
+      entity: copy,
       incident: previous?.incident ?? new Set(),
     });
     return previous?.entity;
@@ -87,7 +113,9 @@ export class GraphStore {
     if (!from || !to)
       throw new RangeError("Both relationship endpoints must exist");
     const previous = this.#links.get(id);
-    this.#links.set(id, structuredClone(link));
+    const copy = structuredClone(link);
+    this.#order.set(copy, previous ? this.#order.get(previous)! : this.#next++);
+    this.#links.set(id, copy);
     from.incident.add(id);
     to.incident.add(id);
     return previous;
@@ -115,20 +143,26 @@ export class GraphStore {
       this.#unlink(link)!,
     );
     this.#vertices.delete(id);
-    return { entity: vertex.entity, relationships };
+    return {
+      entity: vertex.entity,
+      relationships: this.#ordered(relationships),
+    };
+  }
+
+  #entities() {
+    return this.#ordered(
+      Array.from(this.#vertices.values(), (vertex) => vertex.entity),
+    );
   }
 
   entityKeys() {
-    return Array.from(this.#vertices.values(), ({ entity }) => ({
-      type: entity.key.type,
-      id: entity.key.id,
-    }));
+    return this.#entities().map(({ key }) => ({ type: key.type, id: key.id }));
   }
 
   snapshot() {
     return structuredClone({
-      entities: Array.from(this.#vertices.values(), (vertex) => vertex.entity),
-      relationships: [...this.#links.values()],
+      entities: this.#entities(),
+      relationships: this.#ordered([...this.#links.values()]),
     });
   }
 }
