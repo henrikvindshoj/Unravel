@@ -31,7 +31,8 @@ function cleanup() {
 
 | Event | When it fires |
 |---|---|
-| graphChanged | A successful upsert or removal. Each instance numbers changes from 1. The added, changed and removed arrays contain entity keys or full relationship keys. Removing a card includes incident relationships in the same delta. |
+| historyChanged | Undo and redo availability, retained bytes and an oversized flag after a commit, replay or reset. |
+| graphChanged | A successful edit, batch or replay. Each instance numbers changes from 1. The added, changed and removed arrays contain entity keys or full relationship keys. Removing a card includes incident relationships in the same delta. |
 | entitySelected | The ordered selection changes. The first occurrence of each key is kept. The last unique key is primary, or null when empty. Removal prunes selection after the graph change. |
 | relationshipDiscovered | A new relationship joins two entities already in the store. Its transactionId matches the preceding graphChanged event. Updating the same relationship does not rediscover it. |
 | graphError | Invalid input, a missing endpoint or selection, or a failed listener. Only operation and category are emitted. Invalid operations also throw synchronously. |
@@ -39,6 +40,24 @@ function cleanup() {
 Writes commit immediately. Notifications run in microtasks in commit order. Each listener gets a copy of the event as recorded at commit time. A snapshot read in a handler may already reflect later writes. An exception or rejected promise from one listener does not stop the others. Error listeners cannot trigger recursive error reports.
 
 Each subscription has its own idempotent unsubscribe function. Late subscribers receive no earlier notifications. Unsubscribe and disposal suppress queued callbacks that have not started. Already running listener work belongs to the host. Dispose is terminal and repeatable. Create a new instance to remount.
+
+## Undo and redo
+
+Pass `history: { depth: 100, maxBytes: 16777216 }` to the constructor to set the default limits explicitly. Both limits accept nonnegative safe integers. Set depth to zero to disable recording. Use normalized JSON records.
+
+Each single graph write is one command. For a group, pass an ordered array of `GraphEdit` values to `engine.graph.batch`. Add endpoints before their relationships.
+
+```ts
+engine.graph.batch([
+  { operation: "upsertEntity", entity: customer },
+  { operation: "upsertEntity", entity: device },
+  { operation: "upsertRelationship", relationship: uses },
+])
+engine.undo()
+engine.redo()
+```
+
+Removal edits take a key and the operation `removeEntity` or `removeRelationship`. A failed batch rolls back without consuming history. Read `engine.graph.history` for `canUndo`, `canRedo` and `bytes`. Undo and redo return false at the ends. Call `engine.graph.clearHistory()` after loading a baseline to keep the graph and discard both directions.
 
 ## Camera and canvas
 

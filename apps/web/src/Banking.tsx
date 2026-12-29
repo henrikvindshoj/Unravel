@@ -6,6 +6,7 @@ import {
   type CardDescription,
   type RelationshipDescription,
   type Theme,
+  type GraphEdit,
 } from "@unravel/engine";
 import { bankingPreview, cards, relationships } from "./demo/preview";
 import css from "./App.module.css";
@@ -38,6 +39,12 @@ export function Banking() {
     selected?.key.type === "Transfer"
       ? results.find((r) => r.card.key.id === selected.key.id)?.card
       : undefined;
+  const [timeline, setTimeline] = useState({
+    canUndo: false,
+    canRedo: false,
+    ids: new Set<string>(),
+    links: 0,
+  });
   const [count, setCount] = useState(0);
   const [zoom, setZoom] = useState(1);
   const scenarios = useRef<HTMLElement>(null);
@@ -92,8 +99,37 @@ export function Banking() {
     setCount(0);
     engine.on("entitySelected", ({ keys }) => setCount(keys.length));
     graph.current = engine;
-    for (const entity of view.entities) engine.graph.upsertEntity(entity);
-    for (const link of view.links) engine.graph.upsertRelationship(link);
+    const sync = () => {
+      const snapshot = engine.graph.snapshot();
+      setTimeline({
+        ...engine.graph.history,
+        ids: new Set(snapshot.entities.map((e) => e.key.id)),
+        links: snapshot.relationships.length,
+      });
+    };
+    // Two local additions demonstrate batch history without a connector.
+    const first: GraphEdit[] = [],
+      rest: GraphEdit[] = [];
+    const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
+    for (const entity of view.entities) {
+      (initial.has(entity.key.id) ? first : rest).push({
+        operation: "upsertEntity",
+        entity,
+      });
+    }
+    for (const [i, relationship] of view.links.entries()) {
+      const ready =
+        initial.has(relationship.from.id) && initial.has(relationship.to.id);
+      const early = ready && (view.name !== "Parallel transfers" || i === 0);
+      (early ? first : rest).push({
+        operation: "upsertRelationship",
+        relationship,
+      });
+    }
+    engine.graph.batch(first);
+    engine.graph.batch(rest);
+    sync();
+    engine.on("historyChanged", sync);
     void engine.initialize();
     const resize = () => {
       if (manual) return;
@@ -140,6 +176,29 @@ export function Banking() {
     inspect(undefined);
     search("");
   }
+  function step(action: "undo" | "redo") {
+    if (graph.current?.[action]()) close();
+  }
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== "z"
+      )
+        return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || e.target.matches("input,textarea"))
+      )
+        return;
+      e.preventDefault();
+      step(e.shiftKey ? "redo" : "undo");
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   return (
     <main
       className={css.shell}
@@ -217,10 +276,48 @@ export function Banking() {
           )}
         </div>
         <div className={css.controls}>
+          <div className={css.history} role="group" aria-label="Graph history">
+            {(["undo", "redo"] as const).map((action) => {
+              const undo = action === "undo";
+              return (
+                <button
+                  key={action}
+                  aria-label={undo ? "Undo" : "Redo"}
+                  title={undo ? "Undo (Ctrl/⌘ Z)" : "Redo (Ctrl/⌘ Shift Z)"}
+                  disabled={undo ? !timeline.canUndo : !timeline.canRedo}
+                  onClick={() => step(action)}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      transform={
+                        undo ? undefined : "translate(24 0) scale(-1 1)"
+                      }
+                      d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3"
+                    />
+                  </svg>
+                </button>
+              );
+            })}
+          </div>
           {!reducedMotion && (
             <button
               className={css.layout}
-              disabled={settling}
+              disabled={settling || timeline.canRedo}
+              title={
+                timeline.canRedo
+                  ? "Redo all additions to replay the full layout"
+                  : undefined
+              }
               onClick={() => {
                 close();
                 setReplay((r) => r + 1);
@@ -234,6 +331,11 @@ export function Banking() {
           </button>
         </div>
       </header>
+      {timeline.canRedo && !timeline.ids.size && (
+        <button className={css.restore} onClick={() => step("redo")}>
+          Redo first addition
+        </button>
+      )}
       {count > 0 && (
         <button
           className={css.selection}
@@ -247,7 +349,8 @@ export function Banking() {
         </button>
       )}
       <footer className={css.status}>
-        {view.entities.length} entities · {view.links.length} connections
+        {timeline.ids.size} entities · {timeline.links}{" "}
+        {timeline.links === 1 ? "connection" : "connections"}
       </footer>
       <div
         ref={tools}
@@ -378,7 +481,7 @@ export function Banking() {
                     </div>
                   ))}
               </dl>
-              {!view.positions.has(selected.key.id) && <p>Outside this view</p>}
+              {!timeline.ids.has(selected.key.id) && <p>Outside this view</p>}
             </>
           )}{" "}
         </aside>

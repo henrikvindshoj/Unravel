@@ -1,0 +1,63 @@
+export interface HistoryOptions {
+  depth?: number;
+  maxBytes?: number;
+}
+
+/** A single timeline keeps redo within the same byte budget as undo.
+ * Only normalized JSON deltas survive a commit, never callbacks or requests. */
+export class CommandHistory<T> {
+  readonly #depth: number;
+  readonly #maxBytes: number;
+  readonly #entries: Uint8Array[] = [];
+  #cursor = 0;
+  #bytes = 0;
+
+  constructor({
+    depth = 100,
+    maxBytes = 16 * 1024 * 1024,
+  }: HistoryOptions = {}) {
+    for (const n of [depth, maxBytes])
+      if (!Number.isSafeInteger(n) || n < 0)
+        throw new RangeError(
+          "History limits must be non-negative safe integers",
+        );
+    this.#depth = depth;
+    this.#maxBytes = maxBytes;
+  }
+  get state() {
+    return {
+      canUndo: this.#cursor > 0,
+      canRedo: this.#cursor < this.#entries.length,
+      bytes: this.#bytes,
+    };
+  }
+  clear() {
+    this.#entries.length = 0;
+    this.#cursor = this.#bytes = 0;
+  }
+  push(command: T) {
+    if (!this.#depth) return false;
+    const bytes = new TextEncoder().encode(JSON.stringify(command));
+    if (bytes.length > this.#maxBytes) {
+      // An undo must never jump across an edit we can't reverse.
+      this.clear();
+      return true;
+    }
+    for (const discarded of this.#entries.splice(this.#cursor))
+      this.#bytes -= discarded.length;
+    this.#entries.push(bytes);
+    this.#bytes += bytes.length;
+    while (this.#entries.length > this.#depth || this.#bytes > this.#maxBytes)
+      this.#bytes -= this.#entries.shift()!.length;
+    this.#cursor = this.#entries.length;
+    return false;
+  }
+  step(direction: "undo" | "redo"): T | undefined {
+    const index = direction === "undo" ? this.#cursor - 1 : this.#cursor;
+    const entry = this.#entries[index];
+    if (!entry) return;
+    const command = JSON.parse(new TextDecoder().decode(entry)) as T;
+    this.#cursor += direction === "undo" ? -1 : 1;
+    return command;
+  }
+}

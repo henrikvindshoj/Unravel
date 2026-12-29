@@ -6,6 +6,8 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
 
+Each scenario opens with two graph additions. Use the curved arrows at the top right or **Cmd/Ctrl+Z** and **Cmd/Ctrl+Shift+Z** to undo and redo. In **Shared device**, undo once to keep just the two customers and their shared MacBook. Redo restores the accounts, addresses and links offline. Switching scenarios starts a fresh history.
+
 Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.
 
 Drag empty space or scroll with two fingers to pan. Pinch or turn the mouse wheel to zoom around the pointer. The bottom-right controls zoom out and in, reset the zoom to 100% when you click the percentage, and fit the whole graph between the toolbars.

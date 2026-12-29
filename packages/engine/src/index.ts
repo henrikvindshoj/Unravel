@@ -1,3 +1,6 @@
+import type { HistoryOptions } from "./core/history.js";
+export type { HistoryOptions };
+export type { GraphEdit } from "./core/edits.js";
 import type { Navigation } from "./renderer/camera.js";
 export {
   minZoom,
@@ -25,10 +28,17 @@ export interface MountOptions {
   theme?: Theme;
   display?: CardOptions;
   navigation?: Navigation;
+  history?: HistoryOptions;
 }
 /** Owns exactly one canvas. Multiple instances may share a document. */
 export class Unravel {
-  readonly #graph = new GraphSession();
+  readonly #graph: GraphSession;
+  undo() {
+    return this.#graph.undo();
+  }
+  redo() {
+    return this.#graph.redo();
+  }
   get graph(): Omit<GraphSession, "dispose" | "on"> {
     return this.#graph;
   }
@@ -51,7 +61,9 @@ export class Unravel {
     theme = "dark",
     display,
     navigation,
+    history,
   }: MountOptions) {
+    this.#graph = new GraphSession(history);
     this.#display = display;
     this.#navigation = navigation;
     this.#container = container;
