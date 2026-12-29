@@ -68,3 +68,11 @@ export class Unravel {
     this.#canvas?.remove();
   }
 }
+
+export {
+  GraphStore,
+  type Entity,
+  type GraphKey,
+  type Relationship,
+  type RelationshipKey,
+} from "./core/graph.js";

@@ -30,3 +30,29 @@ Use strict TypeScript, pnpm workspaces, Vite, CSS Modules and custom properties.
 ## Boundaries
 
 Data never enters an HTML interpreter. Treat JSON as untrusted. Files include sensitive business records even when authentication values are absent. Review [security](../SECURITY.md), [integration contracts](integration/README.md) and [testing](TESTING.md).
+
+## Graph store contract
+
+The engine exports a standalone [GraphStore](../packages/engine/src/core/graph.ts) for normalized records. It has no browser, layout or transport dependencies. Construct one store per graph. The application shell does not render these records yet.
+
+- Supply a key with nonblank string type and ID. Normalize API values to strings before insertion. The store preserves case, punctuation and leading zeroes exactly. Invalid keys throw TypeError.
+- Insert entities before relationships. A relationship key includes the relationship's own typed ID plus its ordered source and target keys. Preserve that order on subsequent reads and writes even when the displayed line has no arrow. Missing endpoints throw RangeError before either adjacency index changes.
+- Both upsert methods replace the complete record for an existing identity and return the previous value. New inserts return undefined. Resolve partial responses before upserting. Labels never determine identity.
+- Reads and writes copy normalized JSON data. Lookups and removals return undefined for missing keys. Incident lookups include incoming and outgoing links, count a self-loop once and return an empty array for an unknown vertex.
+- Removing an entity returns the entity and its incident links. Other entities survive, including isolated neighbours. A snapshot contains entities and relationships in insertion order. It excludes viewport, positions and history.
+
+```ts
+import { GraphStore } from "@unravel/engine";
+
+const graph = new GraphStore();
+const from = { type: "person", id: "001" };
+const to = { type: "company", id: "001" };
+graph.upsertEntity({ key: from, record: { name: "Alex" } });
+graph.upsertEntity({ key: to, record: { name: "Demo Company" } });
+graph.upsertRelationship({
+  key: { type: "transfer", id: "P1" },
+  from,
+  to,
+  record: { amount: 1250 },
+});
+```
