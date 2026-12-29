@@ -1,0 +1,95 @@
+.shell {
+  --bg: #101317;
+  --panel: #1b2026;
+  --border: #333b44;
+  --fg: #eef3f6;
+  --muted: #a1acb9;
+  --accent: #69e0c3;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  position: relative;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px system-ui;
+}
+.shell[data-theme="light"] {
+  --bg: #f4f7f9;
+  --panel: white;
+  --border: #d5dce2;
+  --fg: #172733;
+  --muted: #546373;
+  --accent: #08765e;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+.header,
+.status {
+  position: absolute;
+  left: 20px;
+}
+.header {
+  top: 18px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+}
+.status,
+.header button {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 11px 15px;
+  border-radius: 12px;
+  color: var(--muted);
+  font: 13px system-ui;
+}
+.header button {
+  cursor: pointer;
+}
+.header button:hover {
+  color: var(--fg);
+  border-color: var(--accent);
+}
+.status {
+  bottom: 18px;
+}
+.welcome {
+  position: relative;
+  text-align: center;
+  padding: 70px 20px;
+  background: radial-gradient(ellipse, var(--bg) 35%, transparent 72%);
+}
+.welcome img {
+  width: min(400px, 80vw);
+}
+.welcome h1 {
+  font-size: 46px;
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.welcome p {
+  font-size: 16px;
+  color: var(--muted);
+  margin: 6px 0 26px;
+}
+.welcome a {
+  display: block;
+  color: var(--accent);
+  text-decoration: none;
+  width: fit-content;
+  margin: 16px auto;
+}
+.welcome a:hover {
+  text-decoration: underline;
+}
+.welcome .primary {
+  padding: 13px 18px;
+  font-weight: 600;
+  background: #75e3c5;
+  color: #092e29;
+  border-radius: 10px;
+}
