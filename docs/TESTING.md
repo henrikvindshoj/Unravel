@@ -33,3 +33,18 @@ On Linux CI, add `--with-deps` to the browser installation command. Playwright s
 Vitest installs the MSW Node server in tests/network.ts for each test file. Register synthetic handlers within a test using server.use, as in tests/network.test.ts. Handlers reset after each test. Keep tests sharing these handlers sequential. Unexpected requests fail teardown even if the caller catches the error.
 
 Use the .spec.ts suffix for Playwright and import test and expect from ./fixtures inside tests/browser. The context blocks service workers and permits only local static resources by default. Mock future API calls explicitly with page.route and synthetic responses. The browser guard aborts and records unexpected HTTP requests and checks the list after each test. To verify either guard, temporarily add a test that catches the rejection from an unmocked fetch. Confirm the test fails with “Unexpected HTTP requests” and discard the temporary test.
+
+## Banking fixtures
+
+Call `createBankingFixture()` from [banking.ts](../apps/web/src/demo/banking.ts) to obtain fresh synthetic records. The default seed is 42. A different unsigned 32-bit integer changes the background payment destinations and amounts while preserving IDs and the eight scenario payments. Dates use UTC, and amounts are whole Danish kroner. No data is generated on import.
+
+The 1,940 records comprise 100 customers, 20 companies, 180 accounts, 1,500 payments, 80 devices and 60 addresses. Resolve each payment's senderAccountId and receiverAccountId through accounts, then follow ownerIds to customers or companies. Joint account A180 is reserved for the ownership path. The future mock connector will adapt these normalized records to endpoint response shapes. The archived prototype keeps its existing dataset.
+
+| Investigation | Reproducible path |
+|---|---|
+| Shared device | Henrik Larsen (U101) and Peter Madsen (U103) use MacBook Pro D001. |
+| Circular transfers | P401–P403 go from U101 to U102 to U103 and back to U101. |
+| Common recipient | P404–P406 connect U104, U105 and U106 to Strand Design (C003). |
+| Indirect link | U107 pays C001 via P407 and U108 pays C002 via P408. Both companies own A180. |
+
+Run `pnpm test banking.test.ts` to check the counts, IDs, seed behaviour, references and paths without any API access.
