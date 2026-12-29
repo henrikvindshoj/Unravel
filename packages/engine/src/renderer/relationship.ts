@@ -1,3 +1,4 @@
+import { midpoint, hitsCurve, type Route } from "./routes.js";
 import type { Relationship, RelationshipKey } from "../core/graph.js";
 import type { Point, Size } from "./viewport.js";
 import { cardRadius, interpolateRecord } from "./card.js";
@@ -34,27 +35,59 @@ function extent({ width, height }: Size, ux: number, uy: number) {
   );
 }
 
+function boundary(card: CardBounds, toward: Point) {
+  const dx = toward.x - card.center.x,
+    dy = toward.y - card.center.y;
+  const distance = Math.hypot(dx, dy);
+  const fraction = extent(card.model, dx / distance, dy / distance) / distance;
+  if (fraction >= 1) return;
+  return { x: card.center.x + fraction * dx, y: card.center.y + fraction * dy };
+}
+
+function geometry(a: CardBounds, b: CardBounds, { loop, lane }: Route) {
+  if (loop) {
+    const x = a.center.x,
+      y = a.center.y - a.model.height / 2;
+    const spread = a.model.width * 0.32;
+    return {
+      from: { x: x - spread, y },
+      to: { x: x + spread, y },
+      control: { x, y: y - 200 - lane * 124 },
+    };
+  }
+  const dx = b.center.x - a.center.x,
+    dy = b.center.y - a.center.y;
+  const distance = Math.hypot(dx, dy);
+  if (!distance) return;
+  const middle = midpoint(a.center, b.center);
+  const bend = lane * 132;
+  const control = lane
+    ? {
+        x: middle.x - (dy / distance) * bend,
+        y: middle.y + (dx / distance) * bend,
+      }
+    : undefined;
+  const from = boundary(a, control ?? b.center),
+    to = boundary(b, control ?? a.center);
+  if (!from || !to || (to.x - from.x) * dx + (to.y - from.y) * dy <= 0) return;
+  return { from, to, control };
+}
+
 export function measureRelationship(
   link: Relationship,
   a: CardBounds,
   b: CardBounds,
   config: RelationshipConfig,
   measure: (value: string) => number,
+  route: Route = { loop: false, lane: 0 },
 ) {
-  const dx = b.center.x - a.center.x,
-    dy = b.center.y - a.center.y;
-  const distance = Math.hypot(dx, dy);
-  if (!distance) return;
-  const ux = dx / distance,
-    uy = dy / distance;
-  const start = extent(a.model, ux, uy),
-    end = distance - extent(b.model, ux, uy);
-  const length = end - start;
-  if (length <= 0) return;
-  const point = (t: number) => ({
-    x: a.center.x + t * ux,
-    y: a.center.y + t * uy,
-  });
+  const path = geometry(a, b, route);
+  if (!path) return;
+  const { from, to, control } = path;
+  const tangent = control ?? from;
+  const length = Math.hypot(to.x - tangent.x, to.y - tangent.y);
+  const ux = (to.x - tangent.x) / length,
+    uy = (to.y - tangent.y) / length;
   const label = interpolateRecord(link.record, config.label ?? "").trim();
   const directed = config.directed ?? false;
   const description: RelationshipDescription = {
@@ -66,10 +99,19 @@ export function measureRelationship(
   };
   const arrow = directed ? Math.min(10, length * 0.4) : 0;
   const width = label ? measure(label) + 12 : 0;
-  const middle = point((start + end - arrow) / 2);
+  const middle = midpoint(from, to);
+  if (control) {
+    const apex = midpoint(middle, control);
+    middle.x = apex.x;
+    middle.y = apex.y;
+  } else {
+    middle.x -= (ux * arrow) / 2;
+    middle.y -= (uy * arrow) / 2;
+  }
   const height = 20;
   // Move the caption above a narrow gap so the arrow remains visible.
   if (
+    !control &&
     label &&
     Math.abs(ux) * (length - arrow) < width + 6 &&
     Math.abs(uy) * (length - arrow) < height + 6
@@ -82,8 +124,9 @@ export function measureRelationship(
   }
   return {
     description,
-    from: point(start),
-    to: point(end),
+    from,
+    to,
+    control,
     ux,
     uy,
     length,
@@ -105,13 +148,15 @@ export function hitsLabel({ caption: c }: Line, p: Point) {
   );
 }
 export function hitsPath(line: Line, p: Point, zoom: number) {
-  const { from, ux, uy, length, arrow } = line;
-  const x = p.x - from.x,
-    y = p.y - from.y;
+  const { from, ux, uy, length, arrow, control } = line;
+  const x = p.x - (control ?? from).x,
+    y = p.y - (control ?? from).y;
   const t = x * ux + y * uy;
   const along = Math.max(0, Math.min(length, t));
   return (
-    Math.hypot(x - along * ux, y - along * uy) <= 5 / zoom ||
+    (control
+      ? hitsCurve(p, from, control, line.to, 5 / zoom)
+      : Math.hypot(x - along * ux, y - along * uy) <= 5 / zoom) ||
     (arrow > 0 &&
       t >= length - arrow &&
       t <= length &&
@@ -125,12 +170,13 @@ export function drawRelationships(
 ) {
   ctx.save();
   ctx.lineWidth = 1.8;
-  for (const { from, to, ux, uy, dashed, color, arrow } of lines) {
+  for (const { from, to, control, ux, uy, dashed, color, arrow } of lines) {
     ctx.strokeStyle = color ?? (light ? "#738295" : "#778797");
     ctx.setLineDash(dashed ? [6, 4] : []);
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x - ux * arrow * 0.7, to.y - uy * arrow * 0.7);
+    if (control) ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
+    else ctx.lineTo(to.x - ux * arrow * 0.7, to.y - uy * arrow * 0.7);
     ctx.stroke();
     if (arrow) {
       const x = to.x - ux * arrow,

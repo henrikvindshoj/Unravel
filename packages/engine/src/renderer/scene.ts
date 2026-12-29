@@ -1,3 +1,4 @@
+import { identity, routeRelationships } from "./routes.js";
 import {
   measureRelationship,
   drawRelationships,
@@ -26,7 +27,6 @@ export interface CardOptions {
 export interface SceneSource extends CardOptions {
   read: () => { entities: Entity[]; relationships: Relationship[] };
 }
-const identity = ({ type, id }: GraphKey) => JSON.stringify([type, id]);
 interface Node {
   center: Point;
   model: MeasuredCard;
@@ -71,7 +71,7 @@ export class CardScene {
     });
     ctx.font = labelFont;
     const styles = source.relationships ?? {};
-    for (const link of relationships) {
+    for (const [link, route] of routeRelationships(relationships)) {
       const from = byKey.get(identity(link.from)),
         to = byKey.get(identity(link.to));
       if (!from || !to) continue;
@@ -84,6 +84,7 @@ export class CardScene {
         to,
         config ?? {},
         (text) => ctx.measureText(text).width,
+        route,
       );
       if (line) this.lines.push(line);
     }

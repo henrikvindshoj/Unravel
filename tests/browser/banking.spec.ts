@@ -62,3 +62,31 @@ test("inspect a dashed link caption and a directed payment path", async ({
   await canvas.click({ position: { x: 750, y: 398 } });
   await expect(details).toHaveCount(0);
 });
+
+test("inspect each direct transfer and the return path after switching themes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 746 });
+  await page.goto("/?banking");
+  await page.getByText("Parallel transfers").click();
+  const canvas = page.locator("canvas");
+  const details = page.getByRole("complementary", {
+    name: "Connection details",
+  });
+  await expect(canvas).toHaveAttribute(
+    "aria-label",
+    "Connection graph, 2 entities",
+  );
+  await page.getByText("Light theme").click();
+  for (const [x, y, label] of [
+    [640, 288, "P420 · DKK 2626"],
+    [640, 458, "P1547 · DKK 2993"],
+    [640, 542, "P672 · DKK 7295"],
+    [335, 198, "Return via Liva Skov"],
+  ] as const) {
+    await canvas.click({ position: { x, y } });
+    await expect(details.getByRole("heading")).toHaveText(label);
+    if (x === 335) await expect(details).toContainText("P420 + P672");
+    else await expect(details).toContainText("A022");
+  }
+});
