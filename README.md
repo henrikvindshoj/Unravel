@@ -2,9 +2,15 @@
 
 Discover how things connect. Unravel is a desktop browser graph explorer for investigators, analysts and people working with linked records.
 
-![A fictional customer and payment investigation](docs/images/demo.png)
+## Try the production banking preview
 
-## Try the prototype
+Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between four fixed views, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
+
+The app uses the current canvas engine and [JSON card settings](apps/web/src/demo/cards.json). Lines show connections only. Directional arrows and interactive expansion are still in development.
+
+![Customers sharing a laptop in the production preview](docs/images/banking-dark.png)
+
+## Archived prototype
 
 Download [the standalone prototype](prototypes/unravel-v1.html) and open it locally in a desktop browser. Choose **Explore banking demo**, then right-click Henrik Larsen and Peter Madsen in turn and select **Devices**. Inspect the shared MacBook. Shift-click both customers to try a group action.
 
