@@ -133,3 +133,54 @@ it("stops scheduling frames after cooling and cancels a reheated layout on dispo
   pending(0);
   expect(frame).toBeUndefined();
 });
+
+it("handles cumulative Safari pinch scale, resets an empty graph and releases gesture listeners", async () => {
+  const container = document.createElement("div");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(HTMLCanvasElement.prototype, "clientWidth", "get").mockReturnValue(
+    800,
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "clientHeight", "get").mockReturnValue(
+    600,
+  );
+  const onChange = vi.fn();
+  const engine = new Unravel({
+    container,
+    navigation: { onChange, reducedMotion: true },
+  });
+  await engine.initialize();
+  const canvas = container.querySelector("canvas")!;
+  const gesture = (name: string, scale: number) =>
+    canvas.dispatchEvent(
+      Object.assign(
+        new MouseEvent(name, { clientX: 120, clientY: 180, cancelable: true }),
+        { scale },
+      ),
+    );
+  const point = { x: 120, y: 180 };
+  const anchor = engine.screenToWorld(point);
+  gesture("gesturestart", 1);
+  gesture("gesturechange", 1.3);
+  gesture("gesturechange", 1.5);
+  gesture("gestureend", 1.5);
+  expect(engine.camera.zoom).toBeCloseTo(1.5);
+  expect(engine.screenToWorld(point).x).toBeCloseTo(anchor.x);
+  expect(engine.screenToWorld(point).y).toBeCloseTo(anchor.y);
+  engine.fitToScreen();
+  expect(engine.camera).toEqual({ x: 0, y: 0, zoom: 1 });
+  engine.dispose();
+  onChange.mockClear();
+  expect(
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 120, cancelable: true }),
+    ),
+  ).toBe(true);
+  expect(onChange).not.toHaveBeenCalled();
+});

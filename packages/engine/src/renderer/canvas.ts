@@ -1,3 +1,5 @@
+import { GraphBounds, zoomAt, type Navigation } from "./camera.js";
+import { attachGestures } from "./gestures.js";
 import { ForceLayout, type Layout } from "../layout/force.js";
 import { CardScene, type SceneSource } from "./scene.js";
 import type { GraphKey } from "../core/graph.js";
@@ -50,6 +52,8 @@ export class CanvasRenderer {
   #scene: CardScene | undefined;
   readonly #layout?: Layout;
   #settling = false;
+  readonly #detach?: () => void;
+  #fit: { from: Camera; start: number; duration: number } | undefined;
   relationshipAt(point: CameraPoint) {
     const view = this.viewport;
     return structuredClone(
@@ -66,6 +70,7 @@ export class CanvasRenderer {
     theme: Theme,
     read: () => readonly GraphKey[],
     readonly source?: SceneSource,
+    readonly navigation?: Navigation,
   ) {
     this.#window = container.ownerDocument.defaultView!;
     if (source?.physics)
@@ -80,6 +85,16 @@ export class CanvasRenderer {
     canvas.setAttribute("role", "img");
     canvas.style.cssText = "width:100%;height:100%;display:block";
     container.append(canvas);
+    if (navigation)
+      this.#detach = attachGestures(canvas, {
+        pan: (dx, dy) => {
+          const { x, y, zoom } = this.#camera;
+          this.setCamera({ x: x - dx / zoom, y: y - dy / zoom, zoom });
+        },
+        zoom: (factor, point) => this.zoomBy(factor, point),
+        background: (point) =>
+          !this.cardAt(point) && !this.relationshipAt(point),
+      });
     this.#observer = new ResizeObserver(this.#paint);
     this.#observer.observe(canvas);
     this.#watchResolution();
@@ -102,10 +117,62 @@ export class CanvasRenderer {
       this.#camera,
     );
   }
+  get camera() {
+    return { ...this.#camera };
+  }
+  zoomBy(factor: number, focus?: CameraPoint) {
+    this.setCamera(zoomAt(this.#camera, this.viewport.size, factor, focus));
+  }
+  fitToScreen(animate = true) {
+    const reduced =
+      this.navigation?.reducedMotion ??
+      this.#window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.#fit = {
+      from: this.camera,
+      start: this.#window.performance.now(),
+      duration: animate && !reduced ? 260 : 0,
+    };
+    // Graph changes are delivered in a microtask. Recheck the bounds on the
+    // next frame even when an immediate fit runs beside a synchronous edit.
+    if (!this.#dirty && !this.#fit.duration) this.#advanceFit(true);
+    this.#schedule();
+  }
+  #advanceFit(initial = false) {
+    const fit = this.#fit;
+    if (!fit) return;
+    const bounds = new GraphBounds();
+    if (this.#scene) {
+      for (const node of this.#scene.nodes)
+        bounds.include(node.center, node.model);
+      for (const line of this.#scene.lines) bounds.link(line);
+    } else
+      this.#nodes.forEach((_, i) =>
+        bounds.include(position(i, this.#nodes.length), marker),
+      );
+    const target = bounds.fit(this.viewport.size, this.navigation?.margins?.());
+    const t = fit.duration
+      ? Math.min(1, (this.#window.performance.now() - fit.start) / fit.duration)
+      : 1;
+    const ease = 1 - (1 - t) ** 3;
+    const { from } = fit;
+    this.#camera =
+      t === 1
+        ? target
+        : {
+            x: from.x + (target.x - from.x) * ease,
+            y: from.y + (target.y - from.y) * ease,
+            zoom: from.zoom + (target.zoom - from.zoom) * ease,
+          };
+    if (t < 1) this.#schedule();
+    else if (!initial && !this.#layout?.active) this.#fit = undefined;
+    this.navigation?.onChange?.(this.camera);
+  }
   setCamera(camera: Camera) {
     // Validate before replacing the current camera.
     new Viewport(this.viewport.size, camera);
+    this.#fit = undefined;
     this.#camera = { ...camera };
+    this.navigation?.onChange?.(this.camera);
     this.#schedule();
   }
   setTheme(theme: Theme) {
@@ -149,6 +216,7 @@ export class CanvasRenderer {
           : "Empty connection graph",
       );
     }
+    this.#advanceFit();
     const active = this.#layout?.active ?? false;
     if (active) this.#schedule();
     if (active !== this.#settling) {
@@ -202,6 +270,8 @@ export class CanvasRenderer {
 
   dispose() {
     this.#disposed = true;
+    this.#detach?.();
+    this.#fit = undefined;
     this.#layout?.dispose();
     this.#scene = undefined;
     this.#observer.disconnect();

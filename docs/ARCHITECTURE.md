@@ -76,3 +76,9 @@ Repulsion, attraction to the centre or targets, and one spring per distinct pair
 With physics enabled, the scene passes measured card rectangles to the layout on each graph update. Set `display.physics.spacing` to a finite non-negative minimum gap in world units (default 24). Set `display.physics.fixed` to a predicate on entity keys to hold matching cards at their supplied coordinates or their current position when no target is supplied.
 
 A spatial grid limits pair checks to neighbouring cells. After each tick, the layout separates overlapping rectangles along their least overlapping axis, splitting the correction between movable cards. Fixed cards never move, even when two fixed positions conflict. During settling, a dense chain can temporarily overlap. On the final tick, any remaining conflicts are cleared by moving each affected card to the nearest free position along one of the four axis directions. This constraint applies to cards only. It does not reserve space for relationship labels.
+
+### Camera navigation
+
+The renderer owns the camera and shares its frame scheduler between layout and fit. The fit calculation includes measured card rectangles, quadratic curve extrema and relationship labels. It offsets the world centre for asymmetric toolbar margins and follows settling positions. Manual changes cancel the transition. The banking preview preserves a manually adjusted camera across resizes. Fit closes the inspector and search results.
+
+Pointer capture keeps a background drag active outside the canvas. A three-pixel threshold distinguishes clicks from drags. Middle-button drags can start over a card. Browsers expose mouse and trackpad input through the same wheel events, so the engine treats fine pixel movement as pan and coarse vertical steps as zoom. Ctrl or Command scroll and Safari scale gestures zoom at the pointer. The engine removes its listeners on disposal.
