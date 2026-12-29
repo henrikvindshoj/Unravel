@@ -1,0 +1,179 @@
+import { useState, useRef, useEffect } from "react";
+import { Unravel, type CardDescription, type Theme } from "@unravel/engine";
+import { bankingPreview, cards } from "./demo/preview";
+import css from "./App.module.css";
+
+export function Banking() {
+  const [{ views, results }] = useState(bankingPreview);
+  const [index, select] = useState(0);
+  const view = views[index]!;
+  const [theme, setTheme] = useState<Theme>(
+    new URLSearchParams(location.search).get("theme") === "light"
+      ? "light"
+      : "dark",
+  );
+  const [query, search] = useState("");
+  const [selected, inspect] = useState<CardDescription>();
+  const container = useRef<HTMLDivElement>(null);
+  const graph = useRef<Unravel | null>(null);
+  const term = query.trim().toLowerCase();
+  const matches = term ? results.filter((row) => row.text.includes(term)) : [];
+
+  useEffect(() => {
+    const host = container.current!;
+    const engine = new Unravel({
+      container: host,
+      display: { cards, position: (key) => view.positions.get(key.id)! },
+    });
+    graph.current = engine;
+    for (const entity of view.entities) engine.graph.upsertEntity(entity);
+    for (const link of view.links) engine.graph.upsertRelationship(link);
+    void engine.initialize();
+    const resize = () =>
+      engine.setCamera({
+        x: 0,
+        y: 0,
+        zoom: Math.max(
+          0.1,
+          Math.min(
+            1.16,
+            (host.clientWidth - 48) /
+              (view.name === "Joint account" ? 1110 : 990),
+            (host.clientHeight - 166) / 580,
+          ),
+        ),
+      });
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
+    return () => {
+      observer.disconnect();
+      engine.dispose();
+      graph.current = null;
+    };
+  }, [view]);
+  useEffect(() => graph.current?.setTheme(theme), [theme, view]);
+  function close() {
+    inspect(undefined);
+    search("");
+  }
+  return (
+    <main
+      className={css.shell}
+      data-theme={theme}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <div
+        className={css.canvas}
+        ref={container}
+        onMouseMove={(e) => {
+          const card = graph.current?.cardAt({
+            x: e.nativeEvent.offsetX,
+            y: e.nativeEvent.offsetY,
+          });
+          e.currentTarget.style.cursor = card ? "pointer" : "default";
+          e.currentTarget.title = card
+            ? [
+                card.title,
+                card.subtitle,
+                ...card.fields
+                  .filter((f) => f.card)
+                  .map((f) => f.label + " • " + f.value),
+              ].join("\n")
+            : "";
+        }}
+        onClick={(e) => {
+          search("");
+          inspect(
+            graph.current?.cardAt({
+              x: e.nativeEvent.offsetX,
+              y: e.nativeEvent.offsetY,
+            }),
+          );
+        }}
+      />
+      <header className={css.header}>
+        <a className={css.brand} href="./">
+          Unravel <span>Banking preview</span>
+        </a>
+        <div className={css.find}>
+          <input
+            type="search"
+            aria-label="Search banking records"
+            placeholder={
+              "Search " +
+              results.length.toLocaleString("en-US") +
+              " records by name, ID or value"
+            }
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              inspect(undefined);
+            }}
+          />
+          {term && (
+            <div className={css.results}>
+              {matches.length === 0
+                ? "No matching records"
+                : matches.map(({ card }) => (
+                    <button
+                      key={card.key.id}
+                      onClick={() => {
+                        inspect(card);
+                        search("");
+                      }}
+                    >
+                      {card.key.id} · {card.title}
+                    </button>
+                  ))}
+            </div>
+          )}
+        </div>
+        <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          {theme === "dark" ? "Light" : "Dark"} theme
+        </button>
+      </header>
+      <footer className={css.status}>
+        {view.entities.length} entities · {view.links.length} connections
+      </footer>
+      <nav className={css.scenarios} aria-label="Banking scenarios">
+        {views.map((v, i) => (
+          <button
+            key={v.name}
+            aria-pressed={i === index}
+            onClick={() => {
+              select(i);
+              close();
+            }}
+          >
+            {v.name}
+          </button>
+        ))}
+      </nav>
+      {selected && (
+        <aside className={css.details} aria-label="Record details">
+          <button aria-label="Close details" onClick={close}>
+            ×
+          </button>
+          <small>
+            {selected.label} · {selected.subtitle}
+          </small>
+          <h2>{selected.title}</h2>
+          <dl>
+            {selected.fields
+              .filter((f) => f.details || f.card)
+              .map((f) => (
+                <div key={f.field}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+          </dl>
+          {!view.positions.has(selected.key.id) && <p>Outside this view</p>}
+        </aside>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,98 @@
+{
+  "customer": {
+    "label": "Customer",
+    "icon": "UserRound",
+    "color": "#87b6ff",
+    "title": "{{name}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      { "field": "city", "label": "City", "card": true, "details": true },
+      { "field": "deviceId", "label": "Device", "card": true, "details": true },
+      {
+        "field": "addressId",
+        "label": "Address",
+        "card": false,
+        "details": true
+      }
+    ]
+  },
+  "device": {
+    "label": "Device",
+    "icon": "Laptop",
+    "color": "#69e0c3",
+    "title": "{{name}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      { "field": "users", "label": "Customers", "card": true, "details": true },
+      {
+        "field": "serial",
+        "label": "Serial number",
+        "card": true,
+        "details": true
+      }
+    ]
+  },
+  "address": {
+    "label": "Address",
+    "icon": "MapPin",
+    "color": "#efac86",
+    "title": "{{street}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      { "field": "city", "label": "City", "card": true, "details": true }
+    ]
+  },
+  "company": {
+    "label": "Company",
+    "icon": "Building2",
+    "color": "#69e0c3",
+    "title": "{{name}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      {
+        "field": "addressId",
+        "label": "Address",
+        "card": true,
+        "details": true
+      }
+    ]
+  },
+  "payment": {
+    "label": "Payment",
+    "icon": "ArrowRightLeft",
+    "color": "#f4c675",
+    "title": "{{currency}} {{amount}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      {
+        "field": "senderAccountId",
+        "label": "From",
+        "card": true,
+        "details": true
+      },
+      {
+        "field": "receiverAccountId",
+        "label": "To",
+        "card": true,
+        "details": true
+      },
+      { "field": "date", "label": "Date", "card": false, "details": true }
+    ]
+  },
+  "account": {
+    "label": "Account",
+    "icon": "Landmark",
+    "color": "#c2a4ff",
+    "title": "{{owners}}",
+    "subtitle": "{{id}}",
+    "properties": [
+      {
+        "field": "currency",
+        "label": "Currency",
+        "card": true,
+        "details": true
+      },
+      { "field": "ownerList", "label": "Owners", "card": true, "details": true }
+    ]
+  }
+}

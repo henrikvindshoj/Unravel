@@ -1,0 +1,41 @@
+import { test, expect } from "./fixtures";
+test("the production preview switches graphs and searches the complete fixture", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Open banking preview/ }).click();
+  await expect(page).toHaveURL(/\?banking$/);
+  const canvas = page.locator("canvas");
+  const details = page.getByRole("complementary");
+  await expect(canvas).toHaveAttribute(
+    "aria-label",
+    "Connection graph, 7 entities",
+  );
+  await canvas.click();
+  await expect(details).toContainText("MacBook Pro");
+  await expect(details).toContainText("Serial number—");
+  await page.getByText("Payment cycle").click();
+  await expect(canvas).toHaveAttribute(
+    "aria-label",
+    "Connection graph, 6 entities",
+  );
+  await page.getByText("Common recipient").click();
+  await canvas.click();
+  await expect(details).toContainText("P405");
+  await page.getByText("Joint account").click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(canvas).toHaveAttribute("width", "1024");
+  for (const theme of ["Light theme", "Dark theme"]) {
+    await page.getByText(theme).click();
+    await canvas.click({ position: { x: 850, y: 384 } });
+    await expect(details).toContainText("Nordhavn Studio & Fjord Supply");
+    await page.getByRole("button", { name: "Close details" }).click();
+  }
+  const search = page.getByRole("searchbox");
+  await search.fill("P1901");
+  await expect(page.getByText("No matching records")).toBeVisible();
+  await search.fill("p1900");
+  await page.getByRole("button", { name: /P1900/ }).click();
+  await expect(details).toContainText("Payment · P1900");
+  await expect(details).toContainText("Outside this view");
+});

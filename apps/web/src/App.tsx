@@ -33,9 +33,13 @@ export function App() {
         <img src={art} alt="" />
         <h1>Unravel</h1>
         <p>Discover how things connect.</p>
-        <a className={css.primary} href={prototype}>
-          Open interactive prototype <span aria-hidden="true">→</span>
+        <a
+          className={css.primary}
+          href={dark ? "?banking" : "?banking&theme=light"}
+        >
+          Open banking preview <span aria-hidden="true">→</span>
         </a>
+        <a href={prototype}>Archived interactive prototype</a>
         <a href="./vanilla.html">Plain TypeScript example</a>
       </section>
       <footer className={css.status}>0 entities · 0 connections</footer>

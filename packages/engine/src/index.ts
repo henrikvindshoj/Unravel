@@ -1,3 +1,9 @@
+import type { CardOptions } from "./renderer/scene.js";
+export {
+  describeCard,
+  type CardDescription,
+  type CardConfig,
+} from "./renderer/card.js";
 import { GraphSession, type GraphEvents } from "./core/session.js";
 export type { GraphEvents } from "./core/session.js";
 import { CanvasRenderer, type Theme } from "./renderer/canvas.js";
@@ -6,6 +12,7 @@ export type { Theme, Camera, Point };
 export interface MountOptions {
   container: HTMLElement;
   theme?: Theme;
+  display?: CardOptions;
 }
 /** Owns exactly one canvas. Multiple instances may share a document. */
 export class Unravel {
@@ -25,7 +32,9 @@ export class Unravel {
   #theme: Theme;
   #renderer: CanvasRenderer | null = null;
 
-  constructor({ container, theme = "dark" }: MountOptions) {
+  readonly #display: CardOptions | undefined;
+  constructor({ container, theme = "dark", display }: MountOptions) {
+    this.#display = display;
     this.#container = container;
     this.#theme = theme;
     this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
@@ -34,8 +43,11 @@ export class Unravel {
   async initialize(): Promise<void> {
     if (!this.#container)
       throw new Error("Cannot initialize a disposed Unravel instance");
-    this.#renderer ??= new CanvasRenderer(this.#container, this.#theme, () =>
-      this.#graph.entityKeys(),
+    this.#renderer ??= new CanvasRenderer(
+      this.#container,
+      this.#theme,
+      () => this.#graph.entityKeys(),
+      this.#display && { ...this.#display, read: () => this.#graph.snapshot() },
     );
   }
 
@@ -45,6 +57,9 @@ export class Unravel {
     return this.#renderer;
   }
 
+  cardAt(point: Point) {
+    return this.#mounted.cardAt(point);
+  }
   setCamera(camera: Camera) {
     this.#mounted.setCamera(camera);
   }

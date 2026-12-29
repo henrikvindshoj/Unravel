@@ -1,5 +1,10 @@
+import { CardScene, type SceneSource } from "./scene.js";
 import type { GraphKey } from "../core/graph.js";
-import { Viewport, type Camera } from "./viewport.js";
+import {
+  Viewport,
+  type Camera,
+  type Point as CameraPoint,
+} from "./viewport.js";
 
 export type Theme = "dark" | "light";
 const palette = {
@@ -41,10 +46,17 @@ export class CanvasRenderer {
   #theme: Theme;
   readonly #read: () => readonly GraphKey[];
 
+  #scene?: CardScene;
+  cardAt(point: CameraPoint) {
+    return structuredClone(
+      this.#scene?.hit(this.viewport.screenToWorld(point)),
+    );
+  }
   constructor(
     container: HTMLElement,
     theme: Theme,
     read: () => readonly GraphKey[],
+    readonly source?: SceneSource,
   ) {
     this.#window = container.ownerDocument.defaultView!;
     this.#theme = theme;
@@ -104,6 +116,9 @@ export class CanvasRenderer {
     if (this.#dirty) {
       this.#nodes = this.#read();
       this.#dirty = false;
+      const context = canvas.getContext("2d");
+      if (this.source && context)
+        this.#scene = new CardScene(context, this.source);
       canvas.setAttribute(
         "aria-label",
         this.#nodes.length
@@ -139,6 +154,8 @@ export class CanvasRenderer {
     ctx.fill();
     ctx.translate(view.origin.x, view.origin.y);
     ctx.scale(view.zoom, view.zoom);
+    if (this.#scene)
+      return this.#scene.draw(ctx, view, this.#theme === "light");
     ctx.font = "500 14px system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
