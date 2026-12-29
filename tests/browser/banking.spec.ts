@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 test("the production preview switches graphs and searches the complete fixture", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByRole("link", { name: /Open banking preview/ }).click();
   await expect(page).toHaveURL(/\?banking$/);
@@ -44,22 +45,23 @@ test("inspect a dashed link caption and a directed payment path", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 746 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?banking");
   const canvas = page.locator("canvas");
   const details = page.getByRole("complementary", {
     name: "Connection details",
   });
-  await canvas.click({ position: { x: 465, y: 381 } });
+  await canvas.click({ position: { x: 469, y: 381 } });
   await expect(details).toContainText("Uses");
   await expect(details).toContainText("Henrik Larsen · U101");
   await expect(details).toContainText("MacBook Pro · D001");
   await page.getByText("Common recipient").click();
   await page.getByText("Light theme").click();
-  await canvas.click({ position: { x: 750, y: 373 } });
+  await canvas.click({ position: { x: 770, y: 374 } });
   await expect(details).toContainText("Paid to");
   await expect(details).toContainText("FromDKK 3200 · P405");
   await expect(details).toContainText("ToStrand Design · C003");
-  await canvas.click({ position: { x: 750, y: 398 } });
+  await canvas.click({ position: { x: 770, y: 398 } });
   await expect(details).toHaveCount(0);
 });
 
@@ -67,6 +69,7 @@ test("inspect each direct transfer and the return path after switching themes", 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 746 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?banking");
   await page.getByText("Parallel transfers").click();
   const canvas = page.locator("canvas");
@@ -82,11 +85,33 @@ test("inspect each direct transfer and the return path after switching themes", 
     [640, 288, "P420 · DKK 2626"],
     [640, 458, "P1547 · DKK 2993"],
     [640, 542, "P672 · DKK 7295"],
-    [335, 198, "Return via Liva Skov"],
+    [348, 198, "Return via Liva Skov"],
   ] as const) {
     await canvas.click({ position: { x, y } });
     await expect(details.getByRole("heading")).toHaveText(label);
-    if (x === 335) await expect(details).toContainText("P420 + P672");
+    if (x === 348) await expect(details).toContainText("P420 + P672");
     else await expect(details).toContainText("A022");
   }
+});
+
+test("animate and replay the banking layout, then stop drawing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?banking");
+  const moving = page.getByRole("button", { name: "Settling…" });
+  const replay = page.getByRole("button", { name: "Replay layout" });
+  await expect(moving).toBeDisabled();
+  await expect(replay).toBeEnabled({ timeout: 15000 });
+  const canvas = page.locator("canvas");
+  // Inspect only canvas pixels. A page screenshot also captures toolbar hover.
+  const pixels = () =>
+    canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
+  const settled = await pixels();
+  await replay.click();
+  await expect(moving).toBeDisabled();
+  await expect(replay).toBeEnabled({ timeout: 15000 });
+  expect((await pixels()) === settled).toBe(true);
+  await canvas.click();
+  await expect(page.getByRole("complementary")).toContainText("MacBook Pro");
 });

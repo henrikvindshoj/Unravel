@@ -1,3 +1,4 @@
+import type { Layout } from "../layout/force.js";
 import { identity, routeRelationships } from "./routes.js";
 import {
   measureRelationship,
@@ -22,6 +23,11 @@ import type { Point, Viewport } from "./viewport.js";
 export interface CardOptions {
   cards: Readonly<Record<string, CardConfig>>;
   relationships?: Readonly<Record<string, RelationshipConfig>>;
+  physics?: {
+    seed: number;
+    reducedMotion?: boolean;
+    onSettling?: (active: boolean) => void;
+  };
   position?: (key: GraphKey, index: number) => Point;
 }
 export interface SceneSource extends CardOptions {
@@ -35,19 +41,37 @@ interface Node {
 export class CardScene {
   readonly nodes: Node[] = [];
   readonly lines: Line[] = [];
-  constructor(ctx: CanvasRenderingContext2D, source: SceneSource) {
+  readonly #project: (() => Line | undefined)[] = [];
+  readonly #positions: (() => void)[] = [];
+  constructor(
+    ctx: CanvasRenderingContext2D,
+    source: SceneSource,
+    layout?: Layout,
+  ) {
     const { entities, relationships } = source.read();
+    layout?.update(
+      entities.map(({ key }, i) => ({
+        id: identity(key),
+        ...(source.position ? { target: source.position(key, i) } : {}),
+      })),
+      relationships.map((l) => ({
+        from: identity(l.from),
+        to: identity(l.to),
+      })),
+    );
     const byKey = new Map<string, Node>();
     const columns = Math.ceil(Math.sqrt(entities.length));
     entities.forEach((entity, i) => {
       const { key } = entity;
-      const center = source.position?.(key, i) ?? {
-        x: ((i % columns) - (columns - 1) / 2) * 310,
-        y:
-          (Math.floor(i / columns) -
-            (Math.ceil(entities.length / columns) - 1) / 2) *
-          250,
-      };
+      const id = identity(key);
+      const center = layout?.position(id) ??
+        source.position?.(key, i) ?? {
+          x: ((i % columns) - (columns - 1) / 2) * 310,
+          y:
+            (Math.floor(i / columns) -
+              (Math.ceil(entities.length / columns) - 1) / 2) *
+            250,
+        };
       const config = Object.hasOwn(source.cards, key.type)
         ? source.cards[key.type]
         : undefined;
@@ -66,7 +90,11 @@ export class CardScene {
         return ctx.measureText(value).width;
       });
       const node = { center, model };
-      byKey.set(identity(key), node);
+      byKey.set(id, node);
+      if (layout)
+        this.#positions.push(() => {
+          node.center = layout.position(id);
+        });
       this.nodes.push(node);
     });
     ctx.font = labelFont;
@@ -78,14 +106,25 @@ export class CardScene {
       const config = Object.hasOwn(styles, link.key.type)
         ? styles[link.key.type]
         : undefined;
-      const line = measureRelationship(
-        link,
-        from,
-        to,
-        config ?? {},
-        (text) => ctx.measureText(text).width,
-        route,
+      let width: number | undefined;
+      this.#project.push(() =>
+        measureRelationship(
+          link,
+          from,
+          to,
+          config ?? {},
+          (text) => (width ??= ctx.measureText(text).width),
+          route,
+        ),
       );
+    }
+    this.reposition();
+  }
+  reposition() {
+    for (const move of this.#positions) move();
+    this.lines.length = 0;
+    for (const project of this.#project) {
+      const line = project();
       if (line) this.lines.push(line);
     }
   }

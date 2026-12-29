@@ -75,3 +75,61 @@ it("draws only intersecting markers, coalesces updates and releases pending work
   expect(cancel).toHaveBeenCalledWith(12);
   expect(container.childElementCount).toBe(0);
 });
+
+it("stops scheduling frames after cooling and cancels a reheated layout on disposal", async () => {
+  const container = document.createElement("div");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    measureText: () => ({ width: 10 }),
+  } as unknown as CanvasRenderingContext2D);
+  let frame: FrameRequestCallback | undefined;
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+    expect(frame).toBeUndefined();
+    frame = cb;
+    return 7;
+  });
+  const cancel = vi
+    .spyOn(window, "cancelAnimationFrame")
+    .mockImplementation(() => {
+      frame = undefined;
+    });
+  const states: boolean[] = [];
+  const engine = new Unravel({
+    container,
+    display: {
+      cards: {},
+      physics: { seed: 3, onSettling: (v) => states.push(v) },
+    },
+  });
+  const insert = (id: string) =>
+    engine.graph.upsertEntity({ key: { type: "person", id }, record: {} });
+  insert("a");
+  insert("b");
+  await engine.initialize();
+  function advance() {
+    const next = frame!;
+    frame = undefined;
+    next(0);
+  }
+  for (let i = 0; i < 200 && frame; i++) advance();
+  expect(frame).toBeUndefined();
+  expect(states).toEqual([true, false]);
+  engine.setTheme("light");
+  advance();
+  expect(frame).toBeUndefined();
+  insert("c");
+  await Promise.resolve();
+  advance();
+  expect(states).toEqual([true, false, true]);
+  const pending = frame!;
+  engine.dispose();
+  expect(cancel).toHaveBeenCalledWith(7);
+  pending(0);
+  expect(frame).toBeUndefined();
+});

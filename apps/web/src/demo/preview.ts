@@ -21,7 +21,7 @@ export const relationships: Record<string, RelationshipConfig> =
     }),
   );
 
-// Only the initial selection and placement are curated. Edges come from records.
+// Only the initial selection and layout guides are curated. Edges come from records.
 const layouts: Record<string, [string, number, number][]> = {
   "Shared device": [
     ["D001", 0, 0],
