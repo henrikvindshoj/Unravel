@@ -1,6 +1,13 @@
 import type { Point } from "./viewport.js";
 
+export interface Rectangle {
+  start: Point;
+  end: Point;
+}
 interface Actions {
+  hover: (point?: Point) => void;
+  rectangle: (box?: Rectangle, commit?: boolean) => void;
+  click: (point: Point, toggle: boolean) => void;
   pan: (dx: number, dy: number) => void;
   zoom: (factor: number, focus: Point) => void;
   background: (point: Point) => boolean;
@@ -13,7 +20,7 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
-  let drag: { id: number; last: Point } | undefined;
+  let drag: { id: number; start: Point; box: boolean; last: Point } | undefined;
   let moved = false;
   canvas.addEventListener(
     "pointerdown",
@@ -23,10 +30,15 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
       const point = local(e);
       if (
         e.button !== 1 &&
-        (e.button !== 0 || e.shiftKey || !actions.background(point))
+        (e.button !== 0 || (!e.shiftKey && !actions.background(point)))
       )
         return;
-      drag = { id: e.pointerId, last: point };
+      drag = {
+        id: e.pointerId,
+        start: point,
+        box: e.button === 0 && e.shiftKey,
+        last: point,
+      };
       canvas.setPointerCapture(e.pointerId);
     },
     options,
@@ -34,20 +46,38 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      if (drag?.id !== e.pointerId) return;
+      if (!drag) {
+        if (e.isPrimary && e.pointerType !== "touch") actions.hover(local(e));
+        return;
+      }
+      if (drag.id !== e.pointerId) return;
       const point = local(e);
       const dx = point.x - drag.last.x,
         dy = point.y - drag.last.y;
       if (!moved && Math.hypot(dx, dy) < 3) return;
       moved = true;
       drag.last = point;
+      actions.hover();
+      if (drag.box) {
+        canvas.style.cursor = "crosshair";
+        actions.rectangle({ start: drag.start, end: point });
+        return;
+      }
       canvas.style.cursor = "grabbing";
       actions.pan(dx, dy);
     },
     options,
   );
+  canvas.addEventListener("pointerleave", () => actions.hover(), options);
   const end = (e: PointerEvent) => {
     if (drag?.id !== e.pointerId) return;
+    if (drag.box && moved)
+      actions.rectangle(
+        e.type === "pointerup"
+          ? { start: drag.start, end: local(e) }
+          : undefined,
+        true,
+      );
     drag = undefined;
     canvas.style.cursor = "";
   };
@@ -64,7 +94,7 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
         moved = false;
         e.stopPropagation();
         e.preventDefault();
-      }
+      } else actions.click(local(e), e.shiftKey);
     },
     options,
   );

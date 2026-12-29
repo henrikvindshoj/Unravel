@@ -173,6 +173,10 @@ export class GraphSession {
     });
   }
 
+  selection() {
+    return structuredClone(this.#selected);
+  }
+
   select(keys: readonly GraphKey[]) {
     this.#run("select", () => {
       const unique = new Map<string, GraphKey>();

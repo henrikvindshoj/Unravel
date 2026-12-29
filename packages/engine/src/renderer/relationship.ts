@@ -1,4 +1,4 @@
-import { midpoint, hitsCurve, type Route } from "./routes.js";
+import { identity, midpoint, hitsCurve, type Route } from "./routes.js";
 import type { Relationship, RelationshipKey } from "../core/graph.js";
 import type { Point, Size } from "./viewport.js";
 import { cardRadius, interpolateRecord } from "./card.js";
@@ -167,10 +167,24 @@ export function drawRelationships(
   ctx: CanvasRenderingContext2D,
   lines: Line[],
   light: boolean,
+  focus?: string,
 ) {
+  const opacity = ({ from, to }: RelationshipDescription) =>
+    !focus || identity(from) === focus || identity(to) === focus ? 1 : 0.22;
   ctx.save();
   ctx.lineWidth = 1.8;
-  for (const { from, to, control, ux, uy, dashed, color, arrow } of lines) {
+  for (const {
+    from,
+    to,
+    control,
+    ux,
+    uy,
+    dashed,
+    color,
+    arrow,
+    description,
+  } of lines) {
+    ctx.globalAlpha = opacity(description);
     ctx.strokeStyle = color ?? (light ? "#738295" : "#778797");
     ctx.setLineDash(dashed ? [6, 4] : []);
     ctx.beginPath();
@@ -196,6 +210,7 @@ export function drawRelationships(
   ctx.textBaseline = "middle";
   for (const { caption: c, description } of lines) {
     if (!c.width) continue;
+    ctx.globalAlpha = opacity(description);
     ctx.fillStyle = light ? "#f4f7f9" : "#101317";
     ctx.beginPath();
     ctx.roundRect(c.x - c.width / 2, c.y - c.height / 2, c.width, c.height, 5);

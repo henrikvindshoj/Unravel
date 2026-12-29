@@ -6,6 +6,8 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
 
+Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.
+
 Drag empty space or scroll with two fingers to pan. Pinch or turn the mouse wheel to zoom around the pointer. The bottom-right controls zoom out and in, reset the zoom to 100% when you click the percentage, and fit the whole graph between the toolbars.
 
 Each scenario settles using D3 force simulation. Choose **Replay layout** to watch the cards spread into place again. With reduced motion enabled, the preview goes straight to the settled graph. The simulation stops when idle. The layout uses the measured width and height of each card to keep movable cards apart.

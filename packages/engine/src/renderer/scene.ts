@@ -41,6 +41,7 @@ interface Node {
 }
 
 export class CardScene {
+  readonly #adjacent = new Map<string, Set<string>>();
   readonly nodes: Node[] = [];
   readonly lines: Line[] = [];
   readonly #project: (() => Line | undefined)[] = [];
@@ -82,6 +83,7 @@ export class CardScene {
       });
       const node = { center, model };
       byKey.set(id, node);
+      this.#adjacent.set(id, new Set([id]));
       if (layout)
         this.#positions.push(() => {
           node.center = layout.position(id);
@@ -106,6 +108,8 @@ export class CardScene {
       const from = byKey.get(identity(link.from)),
         to = byKey.get(identity(link.to));
       if (!from || !to) continue;
+      this.#adjacent.get(identity(link.from))!.add(identity(link.to));
+      this.#adjacent.get(identity(link.to))!.add(identity(link.from));
       const config = Object.hasOwn(styles, link.key.type)
         ? styles[link.key.type]
         : undefined;
@@ -153,9 +157,50 @@ export class CardScene {
       if (dx * dx + dy * dy <= cardRadius * cardRadius) return model.card;
     }
   }
-  draw(ctx: CanvasRenderingContext2D, view: Viewport, light: boolean) {
-    drawRelationships(ctx, this.lines, light);
-    for (const { model, center } of this.nodes)
-      if (view.intersects(center, model)) drawCard(ctx, model, center, light);
+  intersecting(a: Point, b: Point) {
+    return this.nodes
+      .filter(
+        ({ center, model }) =>
+          center.x + model.width / 2 >= Math.min(a.x, b.x) &&
+          center.x - model.width / 2 <= Math.max(a.x, b.x) &&
+          center.y + model.height / 2 >= Math.min(a.y, b.y) &&
+          center.y - model.height / 2 <= Math.max(a.y, b.y),
+      )
+      .map(({ model }) => model.card.key);
+  }
+  draw(
+    ctx: CanvasRenderingContext2D,
+    view: Viewport,
+    light: boolean,
+    selected: ReadonlySet<string>,
+    pointer?: Point,
+  ) {
+    const card = pointer && this.hit(view.screenToWorld(pointer));
+    const focus = card && identity(card.key);
+    const near = focus && this.#adjacent.get(focus);
+    drawRelationships(ctx, this.lines, light, focus);
+    ctx.save();
+    for (const { model, center } of this.nodes) {
+      if (!view.intersects(center, model)) continue;
+      const id = identity(model.card.key);
+      ctx.globalAlpha = near && !near.has(id) ? 0.28 : 1;
+      drawCard(ctx, model, center, light);
+      if (selected.has(id) || id === focus) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = light ? "#08765e" : "#69e0c3";
+        ctx.lineWidth = (selected.has(id) ? 3 : 1.5) / view.zoom;
+        const pad = 3 / view.zoom;
+        ctx.beginPath();
+        ctx.roundRect(
+          center.x - model.width / 2 - pad,
+          center.y - model.height / 2 - pad,
+          model.width + 2 * pad,
+          model.height + 2 * pad,
+          cardRadius + pad,
+        );
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 }
