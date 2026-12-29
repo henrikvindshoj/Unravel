@@ -13,3 +13,23 @@ Run deterministic tests offline with synthetic data. Reject unexpected requests.
 Benchmark the same seed at 1,000/3,000 and 10,000/30,000 entities/links. Report browser, hardware, pixel ratio, viewport and build revision. Separate cold mount, fit, settling duration, frame-time percentiles during scripted pan/zoom and peak memory where available. Repeat five times after warmup. Establish a reviewed timing budget from measured baselines. Do not infer frame rate from graph size.
 
 Release rehearsal starts empty, follows two customers to one device, undoes and redoes the expansion, saves, reopens with network disabled, inspects, refreshes explicitly and exports. Confirm undo resets, credentials are absent and no requests occur during restore.
+
+## Running the suites
+
+Run `pnpm test` for Vitest. Use the .test.ts or .test.tsx suffix. Component tests opt into jsdom with a file directive and use Testing Library. The shell component test stubs canvas drawing and ResizeObserver. Playwright exercises the real canvas.
+
+From the repository root, after a frozen install, run
+
+```sh
+pnpm exec playwright install --only-shell chromium firefox webkit
+pnpm build
+pnpm test:browser
+```
+
+On Linux CI, add `--with-deps` to the browser installation command. Playwright starts a temporary Vite preview on 127.0.0.1:4173. Leave the port free. Rebuild after changing application source. Append `--project=firefox` to run a single engine. These tests cover the built shell, theme change, resizing and plain TypeScript navigation. They do not replace release testing on Safari or Edge.
+
+## Network isolation
+
+Vitest installs the MSW Node server in tests/network.ts for each test file. Register synthetic handlers within a test using server.use, as in tests/network.test.ts. Handlers reset after each test. Keep tests sharing these handlers sequential. Unexpected requests fail teardown even if the caller catches the error.
+
+Use the .spec.ts suffix for Playwright and import test and expect from ./fixtures inside tests/browser. The context blocks service workers and permits only local static resources by default. Mock future API calls explicitly with page.route and synthetic responses. The browser guard aborts and records unexpected HTTP requests and checks the list after each test. To verify either guard, temporarily add a test that catches the rejection from an unmocked fetch. Confirm the test fails with “Unexpected HTTP requests” and discard the temporary test.
