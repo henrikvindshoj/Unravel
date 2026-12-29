@@ -214,13 +214,13 @@
   margin: 0;
   text-align: right;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1250px) {
   .status,
   .brand span {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 850px) {
   .find {
     top: 52px;
     width: 100%;

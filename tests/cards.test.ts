@@ -76,7 +76,7 @@ it("handles missing titles and respects display flags and available label space"
 it("derives shared devices, directed transfers and joint ownership from the fixture", () => {
   const { views, results } = bankingPreview();
   expect(results).toHaveLength(1940);
-  expect(views.map((v) => v.links.length)).toEqual([6, 6, 6, 6, 4]);
+  expect(views.map((v) => v.links.length)).toEqual([6, 6, 6, 6, 4, 8]);
   const sources = (index: number, target: string) =>
     views[index]!.links.filter((l) => l.to.id === target).map((l) => l.from.id);
   expect(sources(0, "D001")).toEqual(["U101", "U103"]);

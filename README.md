@@ -4,15 +4,17 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 
 ## Try the production banking preview
 
-Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between five scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
+Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
 
-Each scenario settles using D3 force simulation. Choose **Replay layout** to watch the cards spread into place again. With reduced motion enabled, the preview goes straight to the settled graph. The simulation stops when idle. Rectangular collision handling is planned for G08.
+Each scenario settles using D3 force simulation. Choose **Replay layout** to watch the cards spread into place again. With reduced motion enabled, the preview goes straight to the settled graph. The simulation stops when idle. The layout uses the measured width and height of each card to keep movable cards apart.
 
 The app uses the current canvas engine, [JSON card settings](apps/web/src/demo/cards.json) and [relationship settings](apps/web/src/demo/relationships.json). Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Interactive expansion is still in development.
 
 In **Parallel transfers**, click each curve to inspect its payment ID, amount, accounts and date. The dashed loop summarises the route from Alice through Liva and back (P420 and P672). It counts as a connection and adds no payment to the dataset.
 
-![Customers sharing a laptop in the production preview](docs/images/banking-dark.png)
+In **Customer hub**, Henrik stays in the centre while two accounts, a device, an address and four outgoing payments settle around him. Click any payment to inspect its details.
+
+![Nine cards in the settled Customer hub](docs/images/hub-dark.png)
 
 ## Archived prototype
 

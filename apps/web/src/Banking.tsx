@@ -8,6 +8,12 @@ import {
 import { bankingPreview, cards, relationships } from "./demo/preview";
 import css from "./App.module.css";
 
+const sceneHeights: Record<string, number> = {
+  "Common recipient": 684,
+  "Joint account": 580,
+  "Parallel transfers": 580,
+  "Customer hub": 740,
+};
 export function Banking() {
   const [{ views, results }] = useState(bankingPreview);
   const [index, select] = useState(0);
@@ -38,12 +44,18 @@ export function Banking() {
   useEffect(() => {
     const host = container.current!;
     if (reducedMotion) setSettling(false);
+    const hub = view.name === "Customer hub";
     const engine = new Unravel({
       container: host,
       display: {
         cards,
         relationships,
-        physics: { seed: 42, reducedMotion, onSettling: setSettling },
+        physics: {
+          seed: 42,
+          reducedMotion,
+          onSettling: setSettling,
+          fixed: (key) => hub && key.id === "U101",
+        },
         position: (key) => view.positions.get(key.id)!,
       },
     });
@@ -61,13 +73,7 @@ export function Banking() {
             1.16,
             (host.clientWidth - 48) /
               (view.name === "Joint account" ? 1220 : 990),
-            (host.clientHeight - 166) /
-              (view.name === "Common recipient"
-                ? 684
-                : view.name === "Joint account" ||
-                    view.name === "Parallel transfers"
-                  ? 580
-                  : 630),
+            (host.clientHeight - 166) / (sceneHeights[view.name] ?? 630),
           ),
         ),
       });
