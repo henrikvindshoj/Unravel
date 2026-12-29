@@ -1,0 +1,144 @@
+import {
+  forceSimulation,
+  forceManyBody,
+  forceLink,
+  forceX,
+  forceY,
+  type SimulationNodeDatum,
+} from "d3-force";
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+interface Vertex {
+  id: string;
+  target?: Point;
+}
+interface Edge {
+  from: string;
+  to: string;
+}
+interface Particle extends SimulationNodeDatum, Vertex {
+  x: number;
+  y: number;
+}
+
+export interface Layout {
+  update(vertices: Vertex[], edges: Edge[]): void;
+  position(id: string): Point;
+  readonly active: boolean;
+  tick(): void;
+  dispose(): void;
+}
+
+// Only the renderer requests frames. D3's internal timer stays stopped, so
+// synchronous tests, reduced motion and animation all use the same steps.
+export class ForceLayout implements Layout {
+  readonly #simulation = forceSimulation<Particle>()
+    .stop()
+    .alpha(0)
+    .alphaDecay(0.09)
+    .velocityDecay(0.6)
+    .force("charge", forceManyBody<Particle>().strength(-1050).distanceMin(50))
+    .force(
+      "x",
+      forceX<Particle>((p) => p.target?.x ?? 0).strength((p) =>
+        p.target ? 0.16 : 0.022,
+      ),
+    )
+    .force(
+      "y",
+      forceY<Particle>((p) => p.target?.y ?? 0).strength((p) =>
+        p.target ? 0.16 : 0.022,
+      ),
+    );
+  #particles = new Map<string, Particle>();
+  #disposed = false;
+  readonly #random: () => number;
+
+  constructor(seed: number) {
+    let state = seed >>> 0;
+    this.#random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    this.#simulation.randomSource(this.#random);
+  }
+
+  update(vertices: Vertex[], edges: Edge[]) {
+    if (this.#disposed) return;
+    const parents = new Map<string, Point>();
+    for (const { from, to } of edges) {
+      const a = this.#particles.get(from),
+        b = this.#particles.get(to);
+      if (a && !b) parents.set(to, a);
+      if (b && !a) parents.set(from, b);
+    }
+    const next = new Map<string, Particle>();
+    for (const vertex of vertices) {
+      const existing = this.#particles.get(vertex.id);
+      if (existing) {
+        next.set(vertex.id, existing);
+        continue;
+      }
+      const parent = parents.get(vertex.id);
+      const angle = this.#random() * Math.PI * 2;
+      const radius = parent ? 72 : Math.sqrt(next.size + 1) * 55;
+      const { target } = vertex;
+      next.set(vertex.id, {
+        ...vertex,
+        x: target
+          ? target.x * 0.88
+          : (parent?.x ?? 0) + radius * Math.cos(angle),
+        y: target
+          ? target.y * 0.88
+          : (parent?.y ?? 0) + radius * Math.sin(angle),
+      });
+    }
+    this.#particles = next;
+    // Parallel links share a single spring. Loops exert no force.
+    const seen = new Set<string>();
+    const springs = [];
+    for (const { from, to } of edges) {
+      const key = JSON.stringify([from, to].sort());
+      if (from === to || seen.has(key)) continue;
+      seen.add(key);
+      const source = next.get(from)!,
+        target = next.get(to)!;
+      const a = source.target,
+        b = target.target;
+      springs.push({
+        source,
+        target,
+        distance: a && b ? Math.hypot(a.x - b.x, a.y - b.y) * 0.9 : 295,
+      });
+    }
+    const links = forceLink<Particle, (typeof springs)[number]>(springs)
+      .distance((link) => link.distance)
+      .strength(0.2);
+    this.#simulation
+      .force("links", null)
+      .nodes([...next.values()])
+      .force("links", links)
+      .alpha(next.size ? 1 : 0);
+  }
+
+  position(id: string) {
+    const { x, y } = this.#particles.get(id)!;
+    return { x, y };
+  }
+  get active() {
+    return (
+      !this.#disposed && this.#simulation.alpha() >= this.#simulation.alphaMin()
+    );
+  }
+  tick() {
+    if (this.active) this.#simulation.tick();
+  }
+  dispose() {
+    this.#disposed = true;
+    this.#simulation.stop().force("links", null).nodes([]);
+    this.#particles.clear();
+  }
+}

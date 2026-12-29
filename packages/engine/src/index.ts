@@ -41,13 +41,15 @@ export class Unravel {
     this.#display = display;
     this.#container = container;
     this.#theme = theme;
-    this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
   }
 
   async initialize(): Promise<void> {
     if (!this.#container)
       throw new Error("Cannot initialize a disposed Unravel instance");
-    this.#renderer ??= new CanvasRenderer(
+    if (this.#renderer) return;
+    // The initial snapshot already includes all pre-mount edits.
+    this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
+    this.#renderer = new CanvasRenderer(
       this.#container,
       this.#theme,
       () => this.#graph.entityKeys(),

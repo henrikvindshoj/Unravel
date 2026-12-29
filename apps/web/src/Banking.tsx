@@ -12,6 +12,11 @@ export function Banking() {
   const [{ views, results }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
+  const [settling, setSettling] = useState(false);
+  const [replay, setReplay] = useState(0);
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
   const [theme, setTheme] = useState<Theme>(
     new URLSearchParams(location.search).get("theme") === "light"
       ? "light"
@@ -32,11 +37,13 @@ export function Banking() {
 
   useEffect(() => {
     const host = container.current!;
+    if (reducedMotion) setSettling(false);
     const engine = new Unravel({
       container: host,
       display: {
         cards,
         relationships,
+        physics: { seed: 42, reducedMotion, onSettling: setSettling },
         position: (key) => view.positions.get(key.id)!,
       },
     });
@@ -54,7 +61,13 @@ export function Banking() {
             1.16,
             (host.clientWidth - 48) /
               (view.name === "Joint account" ? 1220 : 990),
-            (host.clientHeight - 166) / 580,
+            (host.clientHeight - 166) /
+              (view.name === "Common recipient"
+                ? 684
+                : view.name === "Joint account" ||
+                    view.name === "Parallel transfers"
+                  ? 580
+                  : 630),
           ),
         ),
       });
@@ -66,8 +79,11 @@ export function Banking() {
       engine.dispose();
       graph.current = null;
     };
-  }, [view]);
-  useEffect(() => graph.current?.setTheme(theme), [theme, view]);
+  }, [view, replay, reducedMotion]);
+  useEffect(
+    () => graph.current?.setTheme(theme),
+    [theme, view, replay, reducedMotion],
+  );
   function endpoint(id: string) {
     const card = results.find((row) => row.card.key.id === id)!.card;
     return card.title + " · " + id;
@@ -152,9 +168,23 @@ export function Banking() {
             </div>
           )}
         </div>
-        <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-          {theme === "dark" ? "Light" : "Dark"} theme
-        </button>
+        <div className={css.controls}>
+          {!reducedMotion && (
+            <button
+              className={css.layout}
+              disabled={settling}
+              onClick={() => {
+                close();
+                setReplay((r) => r + 1);
+              }}
+            >
+              {settling ? "Settling…" : "Replay layout"}
+            </button>
+          )}
+          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? "Light" : "Dark"} theme
+          </button>
+        </div>
       </header>
       <footer className={css.status}>
         {view.entities.length} entities · {view.links.length} connections

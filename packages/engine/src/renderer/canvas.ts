@@ -1,3 +1,4 @@
+import { ForceLayout, type Layout } from "../layout/force.js";
 import { CardScene, type SceneSource } from "./scene.js";
 import type { GraphKey } from "../core/graph.js";
 import {
@@ -46,7 +47,9 @@ export class CanvasRenderer {
   #theme: Theme;
   readonly #read: () => readonly GraphKey[];
 
-  #scene?: CardScene;
+  #scene: CardScene | undefined;
+  readonly #layout?: Layout;
+  #settling = false;
   relationshipAt(point: CameraPoint) {
     const view = this.viewport;
     return structuredClone(
@@ -65,6 +68,7 @@ export class CanvasRenderer {
     readonly source?: SceneSource,
   ) {
     this.#window = container.ownerDocument.defaultView!;
+    if (source?.physics) this.#layout = new ForceLayout(source.physics.seed);
     this.#theme = theme;
     this.#read = read;
     const canvas = container.ownerDocument.createElement("canvas");
@@ -112,6 +116,10 @@ export class CanvasRenderer {
     if (this.#disposed || this.#frame !== null) return;
     this.#frame = this.#window.requestAnimationFrame(() => {
       this.#frame = null;
+      if (!this.#disposed && !this.#dirty && this.#layout?.active) {
+        this.#layout.tick();
+        this.#scene?.reposition();
+      }
       this.#paint();
     });
   }
@@ -123,14 +131,25 @@ export class CanvasRenderer {
       this.#nodes = this.#read();
       this.#dirty = false;
       const context = canvas.getContext("2d");
-      if (this.source && context)
-        this.#scene = new CardScene(context, this.source);
+      if (this.source && context) {
+        this.#scene = new CardScene(context, this.source, this.#layout);
+        if (this.source.physics?.reducedMotion && this.#layout) {
+          while (this.#layout.active) this.#layout.tick();
+          this.#scene.reposition();
+        }
+      }
       canvas.setAttribute(
         "aria-label",
         this.#nodes.length
           ? "Connection graph, " + this.#nodes.length + " entities"
           : "Empty connection graph",
       );
+    }
+    const active = this.#layout?.active ?? false;
+    if (active) this.#schedule();
+    if (active !== this.#settling) {
+      this.#settling = active;
+      this.source?.physics?.onSettling?.(active);
     }
     const view = this.viewport;
     const { width, height } = view.size;
@@ -179,6 +198,8 @@ export class CanvasRenderer {
 
   dispose() {
     this.#disposed = true;
+    this.#layout?.dispose();
+    this.#scene = undefined;
     this.#observer.disconnect();
     this.#resolution?.removeEventListener("change", this.#watchResolution);
     if (this.#frame !== null) this.#window.cancelAnimationFrame(this.#frame);

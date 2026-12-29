@@ -234,3 +234,34 @@
     max-height: calc(100dvh - 295px);
   }
 }
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+.controls .layout {
+  min-width: 122px;
+  color: var(--accent);
+}
+.controls .layout:disabled {
+  cursor: default;
+  color: var(--muted);
+  border-color: var(--border);
+}
+@media (max-width: 850px) {
+  .find {
+    top: 52px;
+    width: 100%;
+  }
+  .details {
+    top: 125px;
+  }
+}
+@media (max-width: 390px) {
+  .controls button {
+    padding: 9px 7px;
+  }
+  .controls .layout {
+    min-width: 98px;
+  }
+}
