@@ -1,3 +1,5 @@
+import { GraphSession, type GraphEvents } from "./core/session.js";
+export type { GraphEvents } from "./core/session.js";
 export type Theme = "dark" | "light";
 export interface MountOptions {
   container: HTMLElement;
@@ -10,18 +12,29 @@ const palette = {
 
 /** Owns exactly one canvas. Multiple instances may share a document. */
 export class Unravel {
-  readonly #container: HTMLElement;
+  readonly #graph = new GraphSession();
+  get graph(): Omit<GraphSession, "dispose" | "on"> {
+    return this.#graph;
+  }
+
+  on<K extends keyof GraphEvents>(
+    name: K,
+    callback: (event: GraphEvents[K]) => void,
+  ) {
+    return this.#graph.on(name, callback);
+  }
+
+  #container: HTMLElement | null;
   #theme: Theme;
-  #canvas?: HTMLCanvasElement;
-  #observer?: ResizeObserver;
-  #disposed = false;
+  #canvas: HTMLCanvasElement | null = null;
+  #observer: ResizeObserver | null = null;
 
   constructor({ container, theme = "dark" }: MountOptions) {
     this.#container = container;
     this.#theme = theme;
   }
   async initialize(): Promise<void> {
-    if (this.#disposed)
+    if (!this.#container)
       throw new Error("Cannot initialize a disposed Unravel instance");
     if (this.#canvas) return;
     const canvas = this.#container.ownerDocument.createElement("canvas");
@@ -35,11 +48,13 @@ export class Unravel {
     this.#paint();
   }
   setTheme(theme: Theme) {
+    if (!this.#container)
+      throw new Error("Cannot change a disposed Unravel instance");
     this.#theme = theme;
     this.#paint();
   }
   #paint = () => {
-    if (!this.#canvas || this.#disposed) return;
+    if (!this.#canvas || !this.#container) return;
     const canvas = this.#canvas,
       context = canvas.getContext("2d");
     if (!context) return;
@@ -63,9 +78,13 @@ export class Unravel {
     context.fill();
   };
   dispose() {
-    this.#disposed = true;
+    if (!this.#container) return;
+    this.#container = null;
+    this.#graph.dispose();
     this.#observer?.disconnect();
     this.#canvas?.remove();
+    this.#observer = null;
+    this.#canvas = null;
   }
 }
 
