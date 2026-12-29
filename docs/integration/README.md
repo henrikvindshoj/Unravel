@@ -2,7 +2,7 @@
 
 ## Graph events available now
 
-Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. Rendering the graph and handling pointer selection are separate milestones.
+Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. The renderer draws entity markers. Configured cards, links and pointer selection follow in separate issues.
 
 ```ts
 import { Unravel } from "@unravel/engine";
@@ -39,6 +39,14 @@ function cleanup() {
 Writes commit immediately. Notifications run in microtasks in commit order. Each listener gets a copy of the event as recorded at commit time. A snapshot read in a handler may already reflect later writes. An exception or rejected promise from one listener does not stop the others. Error listeners cannot trigger recursive error reports.
 
 Each subscription has its own idempotent unsubscribe function. Late subscribers receive no earlier notifications. Unsubscribe and disposal suppress queued callbacks that have not started. Already running listener work belongs to the host. Dispose is terminal and repeatable. Create a new instance to remount.
+
+## Camera and canvas
+
+Give the mount container an explicit size. After initialization, call `engine.setCamera({x: 100, y: 50, zoom: 2})` to centre on a world position. One world unit then spans two CSS pixels. Zoom must be positive and all three values must be finite.
+
+Use `engine.worldToScreen(point)` and `engine.screenToWorld(point)` with local CSS coordinates relative to the canvas top left. The renderer handles display pixel density internally. Resize keeps the same world centre and zoom. Pending frames and display listeners are released on disposal.
+
+The plain TypeScript example shows seven sample IDs on a temporary grid. Resize the window to compare the [wide 1× view](../images/renderer-wide.png) and [narrower 2× view](../images/renderer-retina.png). Marker D stays centred. The outer markers leave the viewport as the window narrows. The React opening screen still starts empty.
 
 ## Planned integration API
 

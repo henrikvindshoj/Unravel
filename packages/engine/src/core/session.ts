@@ -118,6 +118,11 @@ export class GraphSession {
     return transactionId;
   }
 
+  entityKeys() {
+    this.#active();
+    return this.#store.entityKeys();
+  }
+
   snapshot() {
     this.#active();
     return this.#store.snapshot();

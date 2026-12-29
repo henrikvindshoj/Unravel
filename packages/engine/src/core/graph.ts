@@ -118,6 +118,13 @@ export class GraphStore {
     return { entity: vertex.entity, relationships };
   }
 
+  entityKeys() {
+    return Array.from(this.#vertices.values(), ({ entity }) => ({
+      type: entity.key.type,
+      id: entity.key.id,
+    }));
+  }
+
   snapshot() {
     return structuredClone({
       entities: Array.from(this.#vertices.values(), (vertex) => vertex.entity),
