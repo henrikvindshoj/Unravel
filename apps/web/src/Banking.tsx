@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
+  minZoom,
+  maxZoom,
   type CardDescription,
   type RelationshipDescription,
   type Theme,
@@ -36,6 +38,10 @@ export function Banking() {
     selected?.key.type === "Transfer"
       ? results.find((r) => r.card.key.id === selected.key.id)?.card
       : undefined;
+  const [zoom, setZoom] = useState(1);
+  const scenarios = useRef<HTMLElement>(null);
+  const tools = useRef<HTMLDivElement>(null);
+  const searchBar = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
   const term = query.trim().toLowerCase();
@@ -45,7 +51,30 @@ export function Banking() {
     const host = container.current!;
     if (reducedMotion) setSettling(false);
     const hub = view.name === "Customer hub";
+    let manual = false,
+      initializing = false;
+    const margins = () => {
+      const rect = host.getBoundingClientRect();
+      const top =
+        searchBar.current!.getBoundingClientRect().bottom - rect.top + 16;
+      const bottom =
+        rect.bottom -
+        Math.min(
+          scenarios.current!.getBoundingClientRect().top,
+          tools.current!.getBoundingClientRect().top,
+        ) +
+        16;
+      return { top, bottom, left: 24, right: 24 };
+    };
     const engine = new Unravel({
+      navigation: {
+        margins,
+        reducedMotion,
+        onChange: (camera) => {
+          if (!initializing) manual = true;
+          setZoom(camera.zoom);
+        },
+      },
       container: host,
       display: {
         cards,
@@ -63,20 +92,26 @@ export function Banking() {
     for (const entity of view.entities) engine.graph.upsertEntity(entity);
     for (const link of view.links) engine.graph.upsertRelationship(link);
     void engine.initialize();
-    const resize = () =>
+    const resize = () => {
+      if (manual) return;
+      const { top, bottom } = margins();
+      initializing = true;
       engine.setCamera({
         x: 0,
         y: 0,
         zoom: Math.max(
-          0.1,
+          minZoom,
           Math.min(
             1.16,
             (host.clientWidth - 48) /
               (view.name === "Joint account" ? 1220 : 990),
-            (host.clientHeight - 166) / (sceneHeights[view.name] ?? 630),
+            (host.clientHeight - Math.max(166, 2 * top, 2 * bottom)) /
+              (sceneHeights[view.name] ?? 630),
           ),
         ),
       });
+      initializing = false;
+    };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(host);
@@ -115,7 +150,7 @@ export function Banking() {
         ref={container}
         onMouseMove={(e) => {
           const card = target(e.nativeEvent);
-          e.currentTarget.style.cursor = card ? "pointer" : "default";
+          e.currentTarget.style.cursor = card ? "pointer" : "grab";
           e.currentTarget.title = !card
             ? ""
             : "from" in card
@@ -143,6 +178,7 @@ export function Banking() {
         </a>
         <div className={css.find}>
           <input
+            ref={searchBar}
             type="search"
             aria-label="Search banking records"
             placeholder={
@@ -195,7 +231,67 @@ export function Banking() {
       <footer className={css.status}>
         {view.entities.length} entities · {view.links.length} connections
       </footer>
-      <nav className={css.scenarios} aria-label="Banking scenarios">
+      <div
+        ref={tools}
+        className={css.camera}
+        role="group"
+        aria-label="Graph camera"
+      >
+        <button
+          aria-label="Zoom out"
+          title="Zoom out"
+          disabled={zoom <= minZoom}
+          onClick={() => graph.current?.zoomBy(1 / 1.2)}
+        >
+          −
+        </button>
+        <button
+          aria-label="Reset zoom to 100%"
+          title="Reset zoom to 100%"
+          onClick={() => {
+            const engine = graph.current;
+            if (engine) engine.setCamera({ ...engine.camera, zoom: 1 });
+          }}
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          aria-label="Zoom in"
+          title="Zoom in"
+          disabled={zoom >= maxZoom}
+          onClick={() => graph.current?.zoomBy(1.2)}
+        >
+          +
+        </button>
+        <button
+          aria-label="Fit graph"
+          title="Fit graph"
+          onClick={() => {
+            close();
+            graph.current?.fitToScreen();
+          }}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+            <rect x="8" y="9" width="8" height="6" rx="1" />
+          </svg>
+        </button>
+      </div>
+      <nav
+        ref={scenarios}
+        className={css.scenarios}
+        aria-label="Banking scenarios"
+      >
         {views.map((v, i) => (
           <button
             key={v.name}

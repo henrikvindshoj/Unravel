@@ -46,6 +46,10 @@ Give the mount container an explicit size. After initialization, call `engine.se
 
 Use `engine.worldToScreen(point)` and `engine.screenToWorld(point)` with local CSS coordinates relative to the canvas top left. The renderer handles display pixel density internally. Resize keeps the same world centre and zoom. Pending frames and display listeners are released on disposal.
 
+Pass `navigation: {}` when mounting to enable drag, scroll and pinch on the canvas. The optional `navigation.onChange` callback receives a camera snapshot. Read `engine.camera` for the current centre and zoom. Call `engine.zoomBy(factor, point)` with a canvas-local focal point, or omit the point to zoom around the centre. Interactive zoom is limited to 12%–300%. Explicit `setCamera` values retain the positive finite range.
+
+Call `engine.fitToScreen()` to frame the measured graph. Supply `navigation.margins` as a function returning `{ top, bottom, left, right }` in CSS pixels. Each side defaults to 24 pixels. Fit caps magnification at 115% and uses the same 12% floor as interactive zoom. An empty graph returns to the origin at 100%. Use `fitToScreen(false)` for immediate changes. Reduced motion skips the transition.
+
 The plain TypeScript example shows seven sample IDs on a temporary grid. Resize the window to compare the [wide 1× view](../images/renderer-wide.png) and [narrower 2× view](../images/renderer-retina.png). Marker D stays centred. The outer markers leave the viewport as the window narrows. The React opening screen still starts empty.
 
 ## Planned integration API

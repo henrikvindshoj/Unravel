@@ -1,3 +1,10 @@
+import type { Navigation } from "./renderer/camera.js";
+export {
+  minZoom,
+  maxZoom,
+  type Insets,
+  type Navigation,
+} from "./renderer/camera.js";
 export type {
   RelationshipConfig,
   RelationshipDescription,
@@ -17,6 +24,7 @@ export interface MountOptions {
   container: HTMLElement;
   theme?: Theme;
   display?: CardOptions;
+  navigation?: Navigation;
 }
 /** Owns exactly one canvas. Multiple instances may share a document. */
 export class Unravel {
@@ -36,9 +44,16 @@ export class Unravel {
   #theme: Theme;
   #renderer: CanvasRenderer | null = null;
 
+  readonly #navigation: Navigation | undefined;
   readonly #display: CardOptions | undefined;
-  constructor({ container, theme = "dark", display }: MountOptions) {
+  constructor({
+    container,
+    theme = "dark",
+    display,
+    navigation,
+  }: MountOptions) {
     this.#display = display;
+    this.#navigation = navigation;
     this.#container = container;
     this.#theme = theme;
   }
@@ -54,6 +69,7 @@ export class Unravel {
       this.#theme,
       () => this.#graph.entityKeys(),
       this.#display && { ...this.#display, read: () => this.#graph.snapshot() },
+      this.#navigation,
     );
   }
 
@@ -68,6 +84,15 @@ export class Unravel {
   }
   cardAt(point: Point) {
     return this.#mounted.cardAt(point);
+  }
+  get camera() {
+    return this.#mounted.camera;
+  }
+  zoomBy(factor: number, focus?: Point) {
+    this.#mounted.zoomBy(factor, focus);
+  }
+  fitToScreen(animate = true) {
+    this.#mounted.fitToScreen(animate);
   }
   setCamera(camera: Camera) {
     this.#mounted.setCamera(camera);
