@@ -115,3 +115,25 @@ test("animate and replay the banking layout, then stop drawing", async ({
   await canvas.click();
   await expect(page.getByRole("complementary")).toContainText("MacBook Pro");
 });
+
+test("inspect the fixed customer and the four separated payment cards", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?banking");
+  await page.getByText("Customer hub").click();
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute(
+    "aria-label",
+    "Connection graph, 9 entities",
+  );
+  await canvas.click();
+  const details = page.getByRole("complementary");
+  await expect(details).toContainText("Henrik Larsen");
+  for (const [i, id] of ["P401", "P519", "P576", "P694"].entries()) {
+    await page.getByRole("button", { name: "Close details" }).click();
+    await canvas.click({ position: { x: 930, y: 176 + i * 149 } });
+    await expect(details).toContainText(id);
+  }
+});

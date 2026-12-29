@@ -68,7 +68,11 @@ export class CanvasRenderer {
     readonly source?: SceneSource,
   ) {
     this.#window = container.ownerDocument.defaultView!;
-    if (source?.physics) this.#layout = new ForceLayout(source.physics.seed);
+    if (source?.physics)
+      this.#layout = new ForceLayout(
+        source.physics.seed,
+        source.physics.spacing,
+      );
     this.#theme = theme;
     this.#read = read;
     const canvas = container.ownerDocument.createElement("canvas");

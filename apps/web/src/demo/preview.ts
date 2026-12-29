@@ -161,6 +161,26 @@ export function bankingPreview() {
     ]),
     links: [...transfers, roundTrip],
   });
+  // Deliberately crowd the guides so measured card heights determine the rows.
+  const hub = new Map<string, Point>([["U101", { x: 0, y: 0 }]]);
+  const payments = links
+    .filter((link) => link.key.type === "Sent" && link.from.id === "U101")
+    .slice(0, 4)
+    .map((link) => link.to.id);
+  for (const [column, ids] of [
+    ["A001", "A121", "D001", "L001"],
+    payments,
+  ].entries()) {
+    ids.forEach((id, row) =>
+      hub.set(id, { x: column ? 350 : -350, y: (row - 1.5) * 138 }),
+    );
+  }
+  views.push({
+    name: "Customer hub",
+    positions: hub,
+    entities: [...hub.keys()].map((id) => records.get(id)!),
+    links: links.filter((l) => hub.has(l.from.id) && hub.has(l.to.id)),
+  });
   const results = Array.from(records.values(), (entity) => {
     const card = describeCard(
       entity,

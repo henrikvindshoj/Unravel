@@ -25,6 +25,8 @@ export interface CardOptions {
   relationships?: Readonly<Record<string, RelationshipConfig>>;
   physics?: {
     seed: number;
+    spacing?: number;
+    fixed?: (key: GraphKey) => boolean;
     reducedMotion?: boolean;
     onSettling?: (active: boolean) => void;
   };
@@ -49,29 +51,18 @@ export class CardScene {
     layout?: Layout,
   ) {
     const { entities, relationships } = source.read();
-    layout?.update(
-      entities.map(({ key }, i) => ({
-        id: identity(key),
-        ...(source.position ? { target: source.position(key, i) } : {}),
-      })),
-      relationships.map((l) => ({
-        from: identity(l.from),
-        to: identity(l.to),
-      })),
-    );
     const byKey = new Map<string, Node>();
     const columns = Math.ceil(Math.sqrt(entities.length));
     entities.forEach((entity, i) => {
       const { key } = entity;
       const id = identity(key);
-      const center = layout?.position(id) ??
-        source.position?.(key, i) ?? {
-          x: ((i % columns) - (columns - 1) / 2) * 310,
-          y:
-            (Math.floor(i / columns) -
-              (Math.ceil(entities.length / columns) - 1) / 2) *
-            250,
-        };
+      const center = source.position?.(key, i) ?? {
+        x: ((i % columns) - (columns - 1) / 2) * 310,
+        y:
+          (Math.floor(i / columns) -
+            (Math.ceil(entities.length / columns) - 1) / 2) *
+          250,
+      };
       const config = Object.hasOwn(source.cards, key.type)
         ? source.cards[key.type]
         : undefined;
@@ -97,6 +88,18 @@ export class CardScene {
         });
       this.nodes.push(node);
     });
+    layout?.update(
+      this.nodes.map(({ model, center }) => ({
+        id: identity(model.card.key),
+        bounds: { width: model.width, height: model.height },
+        fixed: source.physics?.fixed?.(model.card.key) ?? false,
+        ...(source.position ? { target: center } : {}),
+      })),
+      relationships.map((l) => ({
+        from: identity(l.from),
+        to: identity(l.to),
+      })),
+    );
     ctx.font = labelFont;
     const styles = source.relationships ?? {};
     for (const [link, route] of routeRelationships(relationships)) {

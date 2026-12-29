@@ -1,3 +1,4 @@
+import { separateCards, type Bounds } from "./collision.js";
 import {
   forceSimulation,
   forceManyBody,
@@ -14,6 +15,8 @@ interface Point {
 interface Vertex {
   id: string;
   target?: Point;
+  bounds?: Bounds;
+  fixed?: boolean;
 }
 interface Edge {
   from: string;
@@ -57,7 +60,12 @@ export class ForceLayout implements Layout {
   #disposed = false;
   readonly #random: () => number;
 
-  constructor(seed: number) {
+  constructor(
+    seed: number,
+    readonly gap = 24,
+  ) {
+    if (!Number.isFinite(gap) || gap < 0)
+      throw new RangeError("Expected finite non-negative card spacing");
     let state = seed >>> 0;
     this.#random = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -78,22 +86,28 @@ export class ForceLayout implements Layout {
     const next = new Map<string, Particle>();
     for (const vertex of vertices) {
       const existing = this.#particles.get(vertex.id);
-      if (existing) {
-        next.set(vertex.id, existing);
-        continue;
-      }
       const parent = parents.get(vertex.id);
-      const angle = this.#random() * Math.PI * 2;
+      const angle = existing ? 0 : this.#random() * Math.PI * 2;
       const radius = parent ? 72 : Math.sqrt(next.size + 1) * 55;
-      const { target } = vertex;
+      const { target, fixed } = vertex;
+      const x =
+        existing?.x ??
+        (target
+          ? target.x * 0.88
+          : (parent?.x ?? 0) + radius * Math.cos(angle));
+      const y =
+        existing?.y ??
+        (target
+          ? target.y * 0.88
+          : (parent?.y ?? 0) + radius * Math.sin(angle));
       next.set(vertex.id, {
         ...vertex,
-        x: target
-          ? target.x * 0.88
-          : (parent?.x ?? 0) + radius * Math.cos(angle),
-        y: target
-          ? target.y * 0.88
-          : (parent?.y ?? 0) + radius * Math.sin(angle),
+        x,
+        y,
+        vx: existing?.vx ?? 0,
+        vy: existing?.vy ?? 0,
+        fx: fixed ? (target?.x ?? x) : null,
+        fy: fixed ? (target?.y ?? y) : null,
       });
     }
     this.#particles = next;
@@ -122,6 +136,7 @@ export class ForceLayout implements Layout {
       .nodes([...next.values()])
       .force("links", links)
       .alpha(next.size ? 1 : 0);
+    separateCards(this.#simulation.nodes(), this.gap, false);
   }
 
   position(id: string) {
@@ -134,7 +149,9 @@ export class ForceLayout implements Layout {
     );
   }
   tick() {
-    if (this.active) this.#simulation.tick();
+    if (!this.active) return;
+    this.#simulation.tick();
+    separateCards(this.#simulation.nodes(), this.gap, !this.active);
   }
   dispose() {
     this.#disposed = true;
