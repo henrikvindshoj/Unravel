@@ -47,6 +47,12 @@ export class CanvasRenderer {
   readonly #read: () => readonly GraphKey[];
 
   #scene?: CardScene;
+  relationshipAt(point: CameraPoint) {
+    const view = this.viewport;
+    return structuredClone(
+      this.#scene?.relationshipAt(view.screenToWorld(point), view.zoom),
+    );
+  }
   cardAt(point: CameraPoint) {
     return structuredClone(
       this.#scene?.hit(this.viewport.screenToWorld(point)),

@@ -1,12 +1,25 @@
 import {
   describeCard,
   type Entity,
+  type RelationshipConfig,
   type Relationship,
   type Point,
 } from "@unravel/engine";
 import { createBankingFixture } from "./banking";
 import cards from "./cards.json";
+import styles from "./relationships.json";
 export { cards };
+export const relationships: Record<string, RelationshipConfig> =
+  Object.fromEntries(
+    Object.entries(styles).map(([type, config]) => {
+      if (config.style !== "solid" && config.style !== "dashed")
+        throw new Error("Invalid relationship style for " + type);
+      return [
+        type,
+        { ...config, style: config.style } satisfies RelationshipConfig,
+      ];
+    }),
+  );
 
 // Only the initial selection and placement are curated. Edges come from records.
 const layouts: Record<string, [string, number, number][]> = {
@@ -37,13 +50,13 @@ const layouts: Record<string, [string, number, number][]> = {
     ["C003", 350, 0],
   ],
   "Joint account": [
-    ["U107", -425, -135],
-    ["U108", -425, 135],
-    ["P407", -160, -135],
-    ["P408", -160, 135],
-    ["C001", 100, -135],
-    ["C002", 100, 135],
-    ["A180", 390, 0],
+    ["U107", -485, -135],
+    ["U108", -485, 135],
+    ["P407", -200, -135],
+    ["P408", -200, 135],
+    ["C001", 95, -135],
+    ["C002", 95, 135],
+    ["A180", 445, 0],
   ],
 };
 

@@ -39,3 +39,26 @@ test("the production preview switches graphs and searches the complete fixture",
   await expect(details).toContainText("Payment · P1900");
   await expect(details).toContainText("Outside this view");
 });
+
+test("inspect a dashed link caption and a directed payment path", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 746 });
+  await page.goto("/?banking");
+  const canvas = page.locator("canvas");
+  const details = page.getByRole("complementary", {
+    name: "Connection details",
+  });
+  await canvas.click({ position: { x: 465, y: 381 } });
+  await expect(details).toContainText("Uses");
+  await expect(details).toContainText("Henrik Larsen · U101");
+  await expect(details).toContainText("MacBook Pro · D001");
+  await page.getByText("Common recipient").click();
+  await page.getByText("Light theme").click();
+  await canvas.click({ position: { x: 750, y: 373 } });
+  await expect(details).toContainText("Paid to");
+  await expect(details).toContainText("FromDKK 3200 · P405");
+  await expect(details).toContainText("ToStrand Design · C003");
+  await canvas.click({ position: { x: 750, y: 398 } });
+  await expect(details).toHaveCount(0);
+});

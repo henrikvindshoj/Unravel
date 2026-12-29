@@ -1,3 +1,7 @@
+export type {
+  RelationshipConfig,
+  RelationshipDescription,
+} from "./renderer/relationship.js";
 import type { CardOptions } from "./renderer/scene.js";
 export {
   describeCard,
@@ -57,6 +61,9 @@ export class Unravel {
     return this.#renderer;
   }
 
+  relationshipAt(point: Point) {
+    return this.#mounted.relationshipAt(point);
+  }
   cardAt(point: Point) {
     return this.#mounted.cardAt(point);
   }

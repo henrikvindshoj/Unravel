@@ -34,11 +34,14 @@ function read(record: unknown, path: string): string {
     : "";
 }
 
+export const cardRadius = 14;
+export function interpolateRecord(record: unknown, text: string) {
+  return text.replace(/{{\s*([\w.-]+)\s*}}/g, (_, path: string) =>
+    read(record, path),
+  );
+}
 export function describeCard(entity: Entity, config: CardConfig) {
-  const interpolate = (text: string) =>
-    text.replace(/{{\s*([\w.-]+)\s*}}/g, (_, path: string) =>
-      read(entity.record, path),
-    );
+  const interpolate = (text: string) => interpolateRecord(entity.record, text);
   return {
     key: entity.key,
     label: config.label,
@@ -159,7 +162,7 @@ export function drawCard(
   ctx.save();
   ctx.translate(center.x - w / 2, center.y - h / 2);
   ctx.beginPath();
-  ctx.roundRect(0, 0, w, h, 14);
+  ctx.roundRect(0, 0, w, h, cardRadius);
   ctx.fillStyle = light ? "#ffffff" : "#1c222a";
   ctx.shadowColor = light ? "#22334418" : "#00000040";
   ctx.shadowBlur = 14;

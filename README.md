@@ -6,7 +6,7 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between four fixed views, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
 
-The app uses the current canvas engine and [JSON card settings](apps/web/src/demo/cards.json). Lines show connections only. Directional arrows and interactive expansion are still in development.
+The app uses the current canvas engine, [JSON card settings](apps/web/src/demo/cards.json) and [relationship settings](apps/web/src/demo/relationships.json). Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Interactive expansion is still in development.
 
 ![Customers sharing a laptop in the production preview](docs/images/banking-dark.png)
 

@@ -1,0 +1,161 @@
+import type { Relationship, RelationshipKey } from "../core/graph.js";
+import type { Point, Size } from "./viewport.js";
+import { cardRadius, interpolateRecord } from "./card.js";
+
+export interface RelationshipConfig {
+  label?: string;
+  directed?: boolean;
+  style?: "solid" | "dashed";
+  color?: string;
+}
+export interface RelationshipDescription extends RelationshipKey {
+  label: string;
+  directed: boolean;
+}
+interface CardBounds {
+  center: Point;
+  model: Size;
+}
+export const labelFont = "500 12px system-ui";
+
+// Distance from the centre along a unit ray, accounting for the rounded corner.
+function extent({ width, height }: Size, ux: number, uy: number) {
+  const x = Math.abs(ux),
+    y = Math.abs(uy);
+  const distance = Math.min(width / 2 / x, height / 2 / y);
+  const cx = width / 2 - cardRadius,
+    cy = height / 2 - cardRadius;
+  if (distance * x <= cx || distance * y <= cy) return distance;
+  const perpendicular = cx * y - cy * x;
+  return (
+    cx * x +
+    cy * y +
+    Math.sqrt(Math.max(0, cardRadius ** 2 - perpendicular ** 2))
+  );
+}
+
+export function measureRelationship(
+  link: Relationship,
+  a: CardBounds,
+  b: CardBounds,
+  config: RelationshipConfig,
+  measure: (value: string) => number,
+) {
+  const dx = b.center.x - a.center.x,
+    dy = b.center.y - a.center.y;
+  const distance = Math.hypot(dx, dy);
+  if (!distance) return;
+  const ux = dx / distance,
+    uy = dy / distance;
+  const start = extent(a.model, ux, uy),
+    end = distance - extent(b.model, ux, uy);
+  const length = end - start;
+  if (length <= 0) return;
+  const point = (t: number) => ({
+    x: a.center.x + t * ux,
+    y: a.center.y + t * uy,
+  });
+  const label = interpolateRecord(link.record, config.label ?? "").trim();
+  const directed = config.directed ?? false;
+  const description: RelationshipDescription = {
+    key: link.key,
+    from: link.from,
+    to: link.to,
+    label,
+    directed,
+  };
+  const arrow = directed ? Math.min(10, length * 0.4) : 0;
+  const width = label ? measure(label) + 12 : 0;
+  const middle = point((start + end - arrow) / 2);
+  const height = 20;
+  // Move the caption above a narrow gap so the arrow remains visible.
+  if (
+    label &&
+    Math.abs(ux) * (length - arrow) < width + 6 &&
+    Math.abs(uy) * (length - arrow) < height + 6
+  ) {
+    middle.y =
+      Math.min(
+        a.center.y - a.model.height / 2,
+        b.center.y - b.model.height / 2,
+      ) - 14;
+  }
+  return {
+    description,
+    from: point(start),
+    to: point(end),
+    ux,
+    uy,
+    length,
+    arrow,
+    caption: { ...middle, width, height },
+    dashed: config.style === "dashed",
+    color:
+      config.color && /^#[0-9a-f]{6}$/i.test(config.color)
+        ? config.color
+        : undefined,
+  };
+}
+export type Line = NonNullable<ReturnType<typeof measureRelationship>>;
+export function hitsLabel({ caption: c }: Line, p: Point) {
+  return (
+    c.width > 0 &&
+    Math.abs(p.x - c.x) <= c.width / 2 &&
+    Math.abs(p.y - c.y) <= c.height / 2
+  );
+}
+export function hitsPath(line: Line, p: Point, zoom: number) {
+  const { from, ux, uy, length, arrow } = line;
+  const x = p.x - from.x,
+    y = p.y - from.y;
+  const t = x * ux + y * uy;
+  const along = Math.max(0, Math.min(length, t));
+  return (
+    Math.hypot(x - along * ux, y - along * uy) <= 5 / zoom ||
+    (arrow > 0 &&
+      t >= length - arrow &&
+      t <= length &&
+      Math.abs(x * uy - y * ux) <= (length - t) * 0.48)
+  );
+}
+export function drawRelationships(
+  ctx: CanvasRenderingContext2D,
+  lines: Line[],
+  light: boolean,
+) {
+  ctx.save();
+  ctx.lineWidth = 1.8;
+  for (const { from, to, ux, uy, dashed, color, arrow } of lines) {
+    ctx.strokeStyle = color ?? (light ? "#738295" : "#778797");
+    ctx.setLineDash(dashed ? [6, 4] : []);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x - ux * arrow * 0.7, to.y - uy * arrow * 0.7);
+    ctx.stroke();
+    if (arrow) {
+      const x = to.x - ux * arrow,
+        y = to.y - uy * arrow,
+        w = arrow * 0.48;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath();
+      ctx.moveTo(to.x, to.y);
+      ctx.lineTo(x - uy * w, y + ux * w);
+      ctx.lineTo(x + uy * w, y - ux * w);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.font = labelFont;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const { caption: c, description } of lines) {
+    if (!c.width) continue;
+    ctx.fillStyle = light ? "#f4f7f9" : "#101317";
+    ctx.beginPath();
+    ctx.roundRect(c.x - c.width / 2, c.y - c.height / 2, c.width, c.height, 5);
+    ctx.fill();
+    ctx.fillStyle = light ? "#394d61" : "#c3d0dc";
+    ctx.fillText(description.label, c.x, c.y);
+  }
+  ctx.restore();
+}

@@ -56,3 +56,9 @@ graph.upsertRelationship({
   record: { amount: 1250 },
 });
 ```
+
+### Straight relationships
+
+With card display enabled, `display.relationships` maps relationship types to display settings. Each label can interpolate fields from the relationship record, for example `{{amount}} DKK`. Set `directed` to draw an arrow at the target, `style` to `solid` or `dashed`, and optionally `color` to a six-digit hex colour. Unconfigured links use a solid theme stroke without a label or arrow.
+
+The renderer clips centre lines to rounded card outlines and skips segments with no exposed length. Drawing and picking share the measured geometry. Use `relationshipAt({x, y})` with canvas-local CSS pixels to retrieve the ordered keys, resolved label and direction flag. Cards take precedence over labels, then paths. Path tolerance is five CSS pixels at every zoom, including gaps in dashed lines. Parallel routing and self-loops are deferred to G06.

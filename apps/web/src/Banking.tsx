@@ -1,6 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { Unravel, type CardDescription, type Theme } from "@unravel/engine";
-import { bankingPreview, cards } from "./demo/preview";
+import {
+  Unravel,
+  type CardDescription,
+  type RelationshipDescription,
+  type Theme,
+} from "@unravel/engine";
+import { bankingPreview, cards, relationships } from "./demo/preview";
 import css from "./App.module.css";
 
 export function Banking() {
@@ -13,7 +18,9 @@ export function Banking() {
       : "dark",
   );
   const [query, search] = useState("");
-  const [selected, inspect] = useState<CardDescription>();
+  const [selected, inspect] = useState<
+    CardDescription | RelationshipDescription
+  >();
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
   const term = query.trim().toLowerCase();
@@ -23,7 +30,11 @@ export function Banking() {
     const host = container.current!;
     const engine = new Unravel({
       container: host,
-      display: { cards, position: (key) => view.positions.get(key.id)! },
+      display: {
+        cards,
+        relationships,
+        position: (key) => view.positions.get(key.id)!,
+      },
     });
     graph.current = engine;
     for (const entity of view.entities) engine.graph.upsertEntity(entity);
@@ -38,7 +49,7 @@ export function Banking() {
           Math.min(
             1.16,
             (host.clientWidth - 48) /
-              (view.name === "Joint account" ? 1110 : 990),
+              (view.name === "Joint account" ? 1220 : 990),
             (host.clientHeight - 166) / 580,
           ),
         ),
@@ -53,6 +64,14 @@ export function Banking() {
     };
   }, [view]);
   useEffect(() => graph.current?.setTheme(theme), [theme, view]);
+  function endpoint(id: string) {
+    const card = results.find((row) => row.card.key.id === id)!.card;
+    return card.title + " · " + id;
+  }
+  function target(event: MouseEvent) {
+    const point = { x: event.offsetX, y: event.offsetY };
+    return graph.current?.cardAt(point) ?? graph.current?.relationshipAt(point);
+  }
   function close() {
     inspect(undefined);
     search("");
@@ -69,29 +88,27 @@ export function Banking() {
         className={css.canvas}
         ref={container}
         onMouseMove={(e) => {
-          const card = graph.current?.cardAt({
-            x: e.nativeEvent.offsetX,
-            y: e.nativeEvent.offsetY,
-          });
+          const card = target(e.nativeEvent);
           e.currentTarget.style.cursor = card ? "pointer" : "default";
-          e.currentTarget.title = card
-            ? [
-                card.title,
-                card.subtitle,
-                ...card.fields
-                  .filter((f) => f.card)
-                  .map((f) => f.label + " • " + f.value),
-              ].join("\n")
-            : "";
+          e.currentTarget.title = !card
+            ? ""
+            : "from" in card
+              ? endpoint(card.from.id) +
+                " · " +
+                card.label +
+                " · " +
+                endpoint(card.to.id)
+              : [
+                  card.title,
+                  card.subtitle,
+                  ...card.fields
+                    .filter((f) => f.card)
+                    .map((f) => f.label + " • " + f.value),
+                ].join("\n");
         }}
         onClick={(e) => {
           search("");
-          inspect(
-            graph.current?.cardAt({
-              x: e.nativeEvent.offsetX,
-              y: e.nativeEvent.offsetY,
-            }),
-          );
+          inspect(target(e.nativeEvent));
         }}
       />
       <header className={css.header}>
@@ -153,25 +170,49 @@ export function Banking() {
         ))}
       </nav>
       {selected && (
-        <aside className={css.details} aria-label="Record details">
+        <aside
+          className={css.details}
+          aria-label={
+            "from" in selected ? "Connection details" : "Record details"
+          }
+        >
           <button aria-label="Close details" onClick={close}>
             ×
           </button>
-          <small>
-            {selected.label} · {selected.subtitle}
-          </small>
-          <h2>{selected.title}</h2>
-          <dl>
-            {selected.fields
-              .filter((f) => f.details || f.card)
-              .map((f) => (
-                <div key={f.field}>
-                  <dt>{f.label}</dt>
-                  <dd>{f.value}</dd>
+          {"from" in selected ? (
+            <>
+              <small>Connection</small>
+              <h2>{selected.label}</h2>
+              <dl>
+                <div>
+                  <dt>{selected.directed ? "From" : "Source"}</dt>
+                  <dd>{endpoint(selected.from.id)}</dd>
                 </div>
-              ))}
-          </dl>
-          {!view.positions.has(selected.key.id) && <p>Outside this view</p>}
+                <div>
+                  <dt>{selected.directed ? "To" : "Related"}</dt>
+                  <dd>{endpoint(selected.to.id)}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <>
+              <small>
+                {selected.label} · {selected.subtitle}
+              </small>
+              <h2>{selected.title}</h2>
+              <dl>
+                {selected.fields
+                  .filter((f) => f.details || f.card)
+                  .map((f) => (
+                    <div key={f.field}>
+                      <dt>{f.label}</dt>
+                      <dd>{f.value}</dd>
+                    </div>
+                  ))}
+              </dl>
+              {!view.positions.has(selected.key.id) && <p>Outside this view</p>}
+            </>
+          )}{" "}
         </aside>
       )}
     </main>
