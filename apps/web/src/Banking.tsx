@@ -21,6 +21,10 @@ export function Banking() {
   const [selected, inspect] = useState<
     CardDescription | RelationshipDescription
   >();
+  const payment =
+    selected?.key.type === "Transfer"
+      ? results.find((r) => r.card.key.id === selected.key.id)?.card
+      : undefined;
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
   const term = query.trim().toLowerCase();
@@ -181,7 +185,13 @@ export function Banking() {
           </button>
           {"from" in selected ? (
             <>
-              <small>Connection</small>
+              <small>
+                {selected.key.type === "Return path"
+                  ? "Return path · " + selected.key.id
+                  : payment
+                    ? "Direct payment"
+                    : "Connection"}
+              </small>
               <h2>{selected.label}</h2>
               <dl>
                 <div>
@@ -192,6 +202,14 @@ export function Banking() {
                   <dt>{selected.directed ? "To" : "Related"}</dt>
                   <dd>{endpoint(selected.to.id)}</dd>
                 </div>
+                {payment?.fields.map((f) => (
+                  <div key={f.field}>
+                    <dt>
+                      {f.label === "Date" ? f.label : f.label + " account"}
+                    </dt>
+                    <dd>{f.value}</dd>
+                  </div>
+                ))}
               </dl>
             </>
           ) : (

@@ -57,8 +57,10 @@ graph.upsertRelationship({
 });
 ```
 
-### Straight relationships
+### Relationship routing
 
 With card display enabled, `display.relationships` maps relationship types to display settings. Each label can interpolate fields from the relationship record, for example `{{amount}} DKK`. Set `directed` to draw an arrow at the target, `style` to `solid` or `dashed`, and optionally `color` to a six-digit hex colour. Unconfigured links use a solid theme stroke without a label or arrow.
 
-The renderer clips centre lines to rounded card outlines and skips segments with no exposed length. Drawing and picking share the measured geometry. Use `relationshipAt({x, y})` with canvas-local CSS pixels to retrieve the ordered keys, resolved label and direction flag. Cards take precedence over labels, then paths. Path tolerance is five CSS pixels at every zoom, including gaps in dashed lines. Parallel routing and self-loops are deferred to G06.
+The renderer clips centre lines to rounded card outlines and skips segments with no exposed length. Drawing and picking share the measured geometry. Use `relationshipAt({x, y})` with canvas-local CSS pixels to retrieve the ordered keys, resolved label and direction flag. Cards take precedence over labels, then paths. Path tolerance is five CSS pixels at every zoom, including gaps in dashed lines.
+
+A single link between different cards stays straight. The renderer groups parallel links by unordered typed endpoints and sorts by source and typed relationship key. Record refreshes and input reordering preserve the curves. Changing the set of links between two cards can redistribute that group. Each quadratic curve meets the rounded card edges along its endpoint tangents. Self-loops use two anchors along the top edge and stack above the card. Labels sit at the curve midpoint. Picking recursively subdivides the same curve using a zoom-dependent error bound.

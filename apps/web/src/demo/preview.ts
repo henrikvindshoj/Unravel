@@ -111,6 +111,34 @@ export function bankingPreview() {
     for (const id of owners.get(row.receiverAccountId)!)
       connect("Paid to", row.id, id);
   }
+  // Project the same payment records directly between customers for this view.
+  // The return path is an aggregate of two payments, never a new transaction.
+  const alice = records.get("U122")!,
+    liva = records.get("U199")!;
+  const transfers: Relationship[] = [];
+  for (const row of data.payments) {
+    const from = owners.get(row.senderAccountId)![0]!,
+      to = owners.get(row.receiverAccountId)![0]!;
+    if (!(
+      (from === alice.key.id && to === liva.key.id) ||
+      (from === liva.key.id && to === alice.key.id)
+    ))
+      continue;
+    transfers.push({
+      key: { type: "Transfer", id: row.id },
+      from: records.get(from)!.key,
+      to: records.get(to)!.key,
+      record: row,
+    });
+  }
+  const outgoing = transfers.find((t) => t.from.id === alice.key.id)!;
+  const incoming = transfers.find((t) => t.to.id === alice.key.id)!;
+  const roundTrip: Relationship = {
+    key: { type: "Return path", id: outgoing.key.id + " + " + incoming.key.id },
+    from: alice.key,
+    to: alice.key,
+    record: { via: liva.record.name },
+  };
   const views = Object.entries(layouts).map(([name, layout]) => {
     const positions = new Map<string, Point>(
       layout.map(([id, x, y]) => [id, { x, y }]),
@@ -123,6 +151,15 @@ export function bankingPreview() {
         (l) => positions.has(l.from.id) && positions.has(l.to.id),
       ),
     };
+  });
+  views.push({
+    name: "Parallel transfers",
+    entities: [alice, liva],
+    positions: new Map([
+      [alice.key.id, { x: -305, y: 0 }],
+      [liva.key.id, { x: 305, y: 0 }],
+    ]),
+    links: [...transfers, roundTrip],
   });
   const results = Array.from(records.values(), (entity) => {
     const card = describeCard(
