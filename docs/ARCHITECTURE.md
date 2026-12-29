@@ -33,7 +33,7 @@ Data never enters an HTML interpreter. Treat JSON as untrusted. Files include se
 
 ## Graph store contract
 
-The engine exports a standalone [GraphStore](../packages/engine/src/core/graph.ts) for normalized records. It has no browser, layout or transport dependencies. Construct one store per graph. The application shell does not render these records yet.
+The engine exports a standalone [GraphStore](../packages/engine/src/core/graph.ts) for normalized records. It has no browser, layout or transport dependencies. Construct one store per graph. The mounted engine draws entity markers from its own session. The standalone store has no renderer.
 
 - Supply a key with nonblank string type and ID. Normalize API values to strings before insertion. The store preserves case, punctuation and leading zeroes exactly. Invalid keys throw TypeError.
 - Insert entities before relationships. A relationship key includes the relationship's own typed ID plus its ordered source and target keys. Preserve that order on subsequent reads and writes even when the displayed line has no arrow. Missing endpoints throw RangeError before either adjacency index changes.

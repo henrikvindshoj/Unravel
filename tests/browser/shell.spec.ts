@@ -15,7 +15,9 @@ test("the built shell renders and resizes one graph across theme changes", async
   await expect(graph).toHaveAttribute("height", "768");
   await page.getByRole("link", { name: "Plain TypeScript example" }).click();
   await expect(page).toHaveURL(/\/vanilla\.html$/);
-  await expect(graph).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Connection graph, 7 entities" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: /Unravel/ }).click();
   await expect(page.getByRole("button", { name: "Light theme" })).toBeVisible();
 });
