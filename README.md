@@ -1,0 +1,21 @@
+# Unravel
+
+Discover how things connect. Unravel is a desktop browser graph explorer for investigators, analysts and people working with linked records.
+
+![A fictional customer and payment investigation](docs/images/demo.png)
+
+## Try the prototype
+
+Download [the standalone prototype](prototypes/unravel-v1.html) and open it locally in a desktop browser. Choose **Explore banking demo**, then right-click Henrik Larsen and Peter Madsen in turn and select **Devices**. Inspect the shared MacBook. Shift-click both customers to try a group action.
+
+The prototype uses fictional local data and an earlier file format. Use sample data only. The production engine and REST support are in development. The planned static distribution will run on GitHub Pages and ordinary static servers.
+
+## Follow development
+
+- [Requirements and user journeys](docs/PRODUCT_SPECIFICATION.md)
+- [Design system](docs/DESIGN_SYSTEM.md) and [technical design](docs/ARCHITECTURE.md)
+- [Configuration guide](docs/configuration/README.md) and [engine API proposal](docs/integration/README.md)
+- [Roadmap](docs/ROADMAP.md), [task specifications](docs/BACKLOG.md) and [milestones](https://github.com/henrikvindshoj/Unravel/milestones)
+- [Contributing](CONTRIBUTING.md) and [privacy](SECURITY.md)
+
+Released under the [MIT license](LICENSE). The prototype retains its icon license notices.

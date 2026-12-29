@@ -1,0 +1,123 @@
+{
+  "$schema": "../schemas/config.schema.json",
+  "name": "GitHub contract example",
+  "version": "1.0",
+  "apis": {
+    "github": {
+      "baseUrl": "https://api.github.com",
+      "authentication": {
+        "type": "none"
+      }
+    }
+  },
+  "entities": {
+    "repo": {
+      "label": "Repository",
+      "title": "{{full_name}}",
+      "id": "id",
+      "icon": "FolderOpen",
+      "color": "#87b6ff",
+      "properties": [
+        {
+          "field": "description",
+          "label": "Description",
+          "card": true,
+          "details": true
+        }
+      ],
+      "actions": {
+        "issues": {
+          "api": "github",
+          "endpoint": "/repos/{{owner.login}}/{{name}}/issues",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "issue"
+              },
+              "author": {
+                "type": "author",
+                "path": "user"
+              }
+            },
+            "links": [
+              {
+                "type": "contains",
+                "id": "id",
+                "from": "$source",
+                "to": "result"
+              },
+              {
+                "type": "opened",
+                "id": "id",
+                "from": "author",
+                "to": "result"
+              }
+            ]
+          },
+          "label": "Issues and pull requests",
+          "pagination": {
+            "type": "page",
+            "parameter": "page",
+            "limit": "per_page",
+            "start": 1,
+            "size": 20
+          }
+        }
+      }
+    },
+    "issue": {
+      "label": "Issue",
+      "title": "{{title}}",
+      "id": "id",
+      "icon": "CircleHelp",
+      "color": "#69d9b7",
+      "properties": [
+        {
+          "field": "number",
+          "label": "Number",
+          "card": true,
+          "details": true
+        }
+      ]
+    },
+    "author": {
+      "label": "Author",
+      "title": "{{login}}",
+      "id": "id",
+      "icon": "UserRound",
+      "color": "#c0a3ff",
+      "properties": [
+        {
+          "field": "login",
+          "label": "Login",
+          "card": true,
+          "details": true
+        }
+      ]
+    }
+  },
+  "relationships": {
+    "contains": {
+      "label": "Contains",
+      "directed": true
+    },
+    "opened": {
+      "label": "Opened",
+      "directed": true
+    }
+  },
+  "search": [
+    {
+      "api": "github",
+      "endpoint": "/search/repositories?q={{query}}",
+      "map": {
+        "entities": {
+          "result": {
+            "type": "repo"
+          }
+        }
+      },
+      "resultsPath": "items"
+    }
+  ]
+}

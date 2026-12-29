@@ -1,0 +1,157 @@
+{
+  "$schema": "../schemas/config.schema.json",
+  "name": "Banking contract example",
+  "version": "1.0",
+  "apis": {
+    "bank": {
+      "baseUrl": "https://bank.example.com/api",
+      "authentication": {
+        "type": "none"
+      }
+    }
+  },
+  "entities": {
+    "customer": {
+      "label": "Customer",
+      "title": "{{name}}",
+      "id": "id",
+      "icon": "UserRound",
+      "color": "#87b6ff",
+      "properties": [
+        {
+          "field": "city",
+          "label": "City",
+          "card": true,
+          "details": true
+        }
+      ],
+      "actions": {
+        "payments": {
+          "api": "bank",
+          "endpoint": "/customers/{{id}}/payments",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "payment"
+              }
+            },
+            "links": [
+              {
+                "type": "sent",
+                "id": "id",
+                "from": "$source",
+                "to": "result"
+              }
+            ]
+          },
+          "label": "Outgoing payments",
+          "resultsPath": "items",
+          "pagination": {
+            "type": "offset",
+            "parameter": "offset",
+            "limit": "limit",
+            "size": 20
+          }
+        },
+        "transfers": {
+          "api": "bank",
+          "endpoint": "/customers/{{id}}/payments",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "customer",
+                "path": "receiver"
+              }
+            },
+            "links": [
+              {
+                "type": "transfer",
+                "id": "id",
+                "from": "$source",
+                "to": "result"
+              }
+            ]
+          },
+          "label": "Direct transfers",
+          "resultsPath": "items"
+        }
+      },
+      "refresh": {
+        "api": "bank",
+        "endpoint": "/customers/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "customer"
+            }
+          }
+        }
+      }
+    },
+    "payment": {
+      "label": "Payment",
+      "title": "{{amount}}",
+      "id": "id",
+      "icon": "ArrowRightLeft",
+      "color": "#69d9b7",
+      "properties": [
+        {
+          "field": "date",
+          "label": "Date",
+          "card": true,
+          "details": true
+        }
+      ],
+      "actions": {
+        "receiver": {
+          "api": "bank",
+          "endpoint": "/payments/{{id}}/receiver",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "customer"
+              }
+            },
+            "links": [
+              {
+                "type": "received",
+                "id": "id",
+                "from": "$source",
+                "to": "result"
+              }
+            ]
+          },
+          "label": "Receiver"
+        }
+      }
+    }
+  },
+  "relationships": {
+    "sent": {
+      "label": "Sent",
+      "directed": true
+    },
+    "received": {
+      "label": "Received by",
+      "directed": true
+    },
+    "transfer": {
+      "label": "{{amount}} DKK",
+      "directed": true
+    }
+  },
+  "search": [
+    {
+      "api": "bank",
+      "endpoint": "/customers?q={{query}}",
+      "map": {
+        "entities": {
+          "result": {
+            "type": "customer"
+          }
+        }
+      },
+      "resultsPath": "items"
+    }
+  ]
+}
