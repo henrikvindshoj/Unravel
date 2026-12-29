@@ -38,6 +38,7 @@ export function Banking() {
     selected?.key.type === "Transfer"
       ? results.find((r) => r.card.key.id === selected.key.id)?.card
       : undefined;
+  const [count, setCount] = useState(0);
   const [zoom, setZoom] = useState(1);
   const scenarios = useRef<HTMLElement>(null);
   const tools = useRef<HTMLDivElement>(null);
@@ -88,6 +89,8 @@ export function Banking() {
         position: (key) => view.positions.get(key.id)!,
       },
     });
+    setCount(0);
+    engine.on("entitySelected", ({ keys }) => setCount(keys.length));
     graph.current = engine;
     for (const entity of view.entities) engine.graph.upsertEntity(entity);
     for (const link of view.links) engine.graph.upsertRelationship(link);
@@ -148,6 +151,9 @@ export function Banking() {
       <div
         className={css.canvas}
         ref={container}
+        onPointerDown={(e) => {
+          if (e.shiftKey) close();
+        }}
         onMouseMove={(e) => {
           const card = target(e.nativeEvent);
           e.currentTarget.style.cursor = card ? "pointer" : "grab";
@@ -169,7 +175,7 @@ export function Banking() {
         }}
         onClick={(e) => {
           search("");
-          inspect(target(e.nativeEvent));
+          inspect(e.shiftKey ? undefined : target(e.nativeEvent));
         }}
       />
       <header className={css.header}>
@@ -228,6 +234,18 @@ export function Banking() {
           </button>
         </div>
       </header>
+      {count > 0 && (
+        <button
+          className={css.selection}
+          aria-label={"Clear selection, " + count + " selected"}
+          onClick={() => {
+            graph.current?.graph.select([]);
+            close();
+          }}
+        >
+          {count} selected&emsp;×
+        </button>
+      )}
       <footer className={css.status}>
         {view.entities.length} entities · {view.links.length} connections
       </footer>

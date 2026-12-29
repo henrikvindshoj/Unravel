@@ -1,5 +1,6 @@
 import { GraphBounds, zoomAt, type Navigation } from "./camera.js";
-import { attachGestures } from "./gestures.js";
+import { identity } from "./routes.js";
+import { attachGestures, type Rectangle } from "./gestures.js";
 import { ForceLayout, type Layout } from "../layout/force.js";
 import { CardScene, type SceneSource } from "./scene.js";
 import type { GraphKey } from "../core/graph.js";
@@ -9,6 +10,10 @@ import {
   type Point as CameraPoint,
 } from "./viewport.js";
 
+interface InteractiveSource extends SceneSource {
+  selection: () => GraphKey[];
+  select: (keys: GraphKey[]) => void;
+}
 export type Theme = "dark" | "light";
 const palette = {
   dark: {
@@ -49,6 +54,13 @@ export class CanvasRenderer {
   #theme: Theme;
   readonly #read: () => readonly GraphKey[];
 
+  #hover: CameraPoint | undefined;
+  #box: Rectangle | undefined;
+  #selected = new Set<string>();
+  setSelection(keys: GraphKey[]) {
+    this.#selected = new Set(keys.map(identity));
+    this.#schedule();
+  }
   #scene: CardScene | undefined;
   readonly #layout?: Layout;
   #settling = false;
@@ -69,7 +81,7 @@ export class CanvasRenderer {
     container: HTMLElement,
     theme: Theme,
     read: () => readonly GraphKey[],
-    readonly source?: SceneSource,
+    readonly source?: InteractiveSource,
     readonly navigation?: Navigation,
   ) {
     this.#window = container.ownerDocument.defaultView!;
@@ -85,8 +97,34 @@ export class CanvasRenderer {
     canvas.setAttribute("role", "img");
     canvas.style.cssText = "width:100%;height:100%;display:block";
     container.append(canvas);
+    if (source) this.#selected = new Set(source.selection().map(identity));
     if (navigation)
       this.#detach = attachGestures(canvas, {
+        hover: (point) => {
+          this.#hover = point;
+          this.#schedule();
+        },
+        click: (point, toggle) => {
+          if (!source) return;
+          const key = this.cardAt(point)?.key;
+          if (!toggle) return source.select(key ? [key] : []);
+          if (!key) return;
+          const keys = source.selection();
+          const rest = keys.filter((k) => identity(k) !== identity(key));
+          source.select(rest.length === keys.length ? [...keys, key] : rest);
+        },
+        rectangle: (box, commit) => {
+          this.#box = commit ? undefined : box;
+          this.#schedule();
+          if (commit && box && source && this.#scene) {
+            const view = this.viewport;
+            const keys = this.#scene.intersecting(
+              view.screenToWorld(box.start),
+              view.screenToWorld(box.end),
+            );
+            source.select([...source.selection(), ...keys]);
+          }
+        },
         pan: (dx, dy) => {
           const { x, y, zoom } = this.#camera;
           this.setCamera({ x: x - dx / zoom, y: y - dy / zoom, zoom });
@@ -249,10 +287,33 @@ export class CanvasRenderer {
       }
     }
     ctx.fill();
+    if (this.#scene) ctx.save();
     ctx.translate(view.origin.x, view.origin.y);
     ctx.scale(view.zoom, view.zoom);
-    if (this.#scene)
-      return this.#scene.draw(ctx, view, this.#theme === "light");
+    if (this.#scene) {
+      this.#scene.draw(
+        ctx,
+        view,
+        this.#theme === "light",
+        this.#selected,
+        this.#hover,
+      );
+      ctx.restore();
+      if (this.#box) {
+        const { start, end } = this.#box;
+        ctx.save();
+        ctx.fillStyle = colors.accent + "25";
+        ctx.strokeStyle = colors.accent;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
     ctx.font = "500 14px system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

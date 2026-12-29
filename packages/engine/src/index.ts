@@ -64,11 +64,19 @@ export class Unravel {
     if (this.#renderer) return;
     // The initial snapshot already includes all pre-mount edits.
     this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
+    this.#graph.on("entitySelected", ({ keys }) =>
+      this.#renderer?.setSelection(keys),
+    );
     this.#renderer = new CanvasRenderer(
       this.#container,
       this.#theme,
       () => this.#graph.entityKeys(),
-      this.#display && { ...this.#display, read: () => this.#graph.snapshot() },
+      this.#display && {
+        ...this.#display,
+        selection: () => this.#graph.selection(),
+        select: (keys) => this.#graph.select(keys),
+        read: () => this.#graph.snapshot(),
+      },
       this.#navigation,
     );
   }

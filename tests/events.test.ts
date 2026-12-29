@@ -232,3 +232,14 @@ it("queues edits made during notification behind all listeners of the first edit
   expect(calls).toEqual(["first 4", "second 4", "first 5", "second 5"]);
   engine.dispose();
 });
+
+it("keeps typed selections distinct and isolates returned keys", async () => {
+  const engine = await mount();
+  const other = { ...a, type: "another" };
+  for (const key of [a, other]) engine.graph.upsertEntity({ key, record: {} });
+  engine.graph.select([a, other, a]);
+  const snapshot = engine.graph.selection();
+  snapshot.splice(0, 1);
+  expect(engine.graph.selection()).toEqual([a, other]);
+  engine.dispose();
+});

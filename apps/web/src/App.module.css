@@ -337,3 +337,18 @@
     max-height: calc(100dvh - 390px);
   }
 }
+.selection {
+  position: absolute;
+  top: 78px;
+  left: 20px;
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font: 600 13px system-ui;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+.selection:hover {
+  border-color: var(--accent);
+}
