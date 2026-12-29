@@ -1,5 +1,15 @@
+import {
+  measureRelationship,
+  drawRelationships,
+  hitsLabel,
+  hitsPath,
+  labelFont,
+  type Line,
+  type RelationshipConfig,
+} from "./relationship.js";
 import type { Entity, GraphKey, Relationship } from "../core/graph.js";
 import {
+  cardRadius,
   describeCard,
   drawCard,
   measureCard,
@@ -10,6 +20,7 @@ import type { Point, Viewport } from "./viewport.js";
 
 export interface CardOptions {
   cards: Readonly<Record<string, CardConfig>>;
+  relationships?: Readonly<Record<string, RelationshipConfig>>;
   position?: (key: GraphKey, index: number) => Point;
 }
 export interface SceneSource extends CardOptions {
@@ -23,10 +34,10 @@ interface Node {
 
 export class CardScene {
   readonly nodes: Node[] = [];
-  readonly lines: { from: Point; to: Point }[] = [];
+  readonly lines: Line[] = [];
   constructor(ctx: CanvasRenderingContext2D, source: SceneSource) {
     const { entities, relationships } = source.read();
-    const centers = new Map<string, Point>();
+    const byKey = new Map<string, Node>();
     const columns = Math.ceil(Math.sqrt(entities.length));
     entities.forEach((entity, i) => {
       const { key } = entity;
@@ -54,34 +65,53 @@ export class CardScene {
         ctx.font = font;
         return ctx.measureText(value).width;
       });
-      centers.set(identity(key), center);
-      this.nodes.push({ center, model });
+      const node = { center, model };
+      byKey.set(identity(key), node);
+      this.nodes.push(node);
     });
+    ctx.font = labelFont;
+    const styles = source.relationships ?? {};
     for (const link of relationships) {
-      const from = centers.get(identity(link.from)),
-        to = centers.get(identity(link.to));
-      if (from && to) this.lines.push({ from, to });
+      const from = byKey.get(identity(link.from)),
+        to = byKey.get(identity(link.to));
+      if (!from || !to) continue;
+      const config = Object.hasOwn(styles, link.key.type)
+        ? styles[link.key.type]
+        : undefined;
+      const line = measureRelationship(
+        link,
+        from,
+        to,
+        config ?? {},
+        (text) => ctx.measureText(text).width,
+      );
+      if (line) this.lines.push(line);
     }
+  }
+  relationshipAt(point: Point, zoom: number) {
+    if (this.hit(point)) return;
+    for (let i = this.lines.length - 1; i >= 0; i--)
+      if (hitsLabel(this.lines[i]!, point)) return this.lines[i]!.description;
+    for (let i = this.lines.length - 1; i >= 0; i--)
+      if (hitsPath(this.lines[i]!, point, zoom))
+        return this.lines[i]!.description;
   }
   hit(point: Point) {
     for (let i = this.nodes.length - 1; i >= 0; i--) {
       const { center, model } = this.nodes[i]!;
-      if (
-        Math.abs(point.x - center.x) <= model.width / 2 &&
-        Math.abs(point.y - center.y) <= model.height / 2
-      )
-        return model.card;
+      const dx = Math.max(
+        0,
+        Math.abs(point.x - center.x) - model.width / 2 + cardRadius,
+      );
+      const dy = Math.max(
+        0,
+        Math.abs(point.y - center.y) - model.height / 2 + cardRadius,
+      );
+      if (dx * dx + dy * dy <= cardRadius * cardRadius) return model.card;
     }
   }
   draw(ctx: CanvasRenderingContext2D, view: Viewport, light: boolean) {
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = light ? "#91a7b6" : "#576b7e";
-    ctx.beginPath();
-    for (const { from, to } of this.lines) {
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(to.x, to.y);
-    }
-    ctx.stroke();
+    drawRelationships(ctx, this.lines, light);
     for (const { model, center } of this.nodes)
       if (view.intersects(center, model)) drawCard(ctx, model, center, light);
   }
