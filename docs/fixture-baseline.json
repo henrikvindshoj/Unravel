@@ -1,0 +1,68 @@
+{
+  "capturedAt": "2026-12-29T15:12:01.422Z",
+  "revision": "354da27ad881805a7ab05524e2365dc8a2273809",
+  "node": "v26.5.1",
+  "platform": "darwin",
+  "release": "27.3.0",
+  "arch": "arm64",
+  "cpu": "Apple M5 Pro",
+  "seed": 42,
+  "warmups": 3,
+  "trials": 5,
+  "results": [
+    {
+      "scale": "mvp",
+      "entities": 1000,
+      "links": 3000,
+      "bytes": 232039,
+      "sha256": "d198e8502440d39fc466765babb81ac1c268d152c16d582fedd3845520fcfbba",
+      "generation": {
+        "medianMs": 0.195,
+        "samplesMs": [
+          0.1805,
+          0.2871,
+          0.195,
+          0.2753,
+          0.1121
+        ]
+      },
+      "serialization": {
+        "medianMs": 0.1867,
+        "samplesMs": [
+          0.1867,
+          0.1887,
+          0.2126,
+          0.161,
+          0.1836
+        ]
+      }
+    },
+    {
+      "scale": "exploratory",
+      "entities": 10000,
+      "links": 30000,
+      "bytes": 2430046,
+      "sha256": "3bc7a2e836813c42cdf9d5b6cd2d02c7b5724232b6b96bb043a1876142fad851",
+      "generation": {
+        "medianMs": 1.6726,
+        "samplesMs": [
+          1.6726,
+          2.6417,
+          2.6563,
+          1.2408,
+          1.479
+        ]
+      },
+      "serialization": {
+        "medianMs": 1.7843,
+        "samplesMs": [
+          1.7843,
+          1.6615,
+          1.8362,
+          1.8999,
+          1.7196
+        ]
+      }
+    }
+  ]
+}

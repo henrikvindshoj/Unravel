@@ -48,3 +48,18 @@ The 1,940 records comprise 100 customers, 20 companies, 180 accounts, 1,500 paym
 | Indirect link | U107 pays C001 via P407 and U108 pays C002 via P408. Both companies own A180. |
 
 Run `pnpm test banking.test.ts` to check the counts, IDs, seed behaviour, references and paths without any API access.
+
+## Offline graph fixtures
+
+Run `pnpm benchmark:fixtures 42` from the repository root or use `node tests/performance/benchmark.ts 42` directly with Node 24 or 26. The runner needs no external services or dependencies. The optional unsigned 32-bit seed defaults to 42. Run from a clean checkout so the recorded revision identifies the measured code.
+
+The [generator](../tests/performance/graph.ts) accepts `mvp` or `exploratory` and returns plain entities and directed links. A ring makes every entity reachable. Each entity has two more distinct outgoing links selected by seed. This regular topology provides reproducible input for later engine tests. It does not model banking activity or highly connected hubs.
+
+| Scale | Entities | Links | Generation median | JSON serialization median |
+|---|---:|---:|---:|---:|
+| MVP | 1,000 | 3,000 | 0.1950 ms | 0.1867 ms |
+| Exploratory | 10,000 | 30,000 | 1.6726 ms | 1.7843 ms |
+
+The [seed 42 baseline](fixture-baseline.json) records the source revision, Node version, hardware, platform, raw times, UTF-8 byte counts and SHA-256 fingerprints. Each size runs three warmups and five measured iterations. Timings use performance.now() and exclude hashing and file output. The tests compare the graph fingerprints and check the report structure without timing thresholds. Keep the report and table together when intentionally changing the dataset.
+
+These figures cover fixture preparation only. Browser rendering, physics, frame times and memory remain separate release benchmarks. Run `pnpm test tests/performance` for the focused regression suite.
