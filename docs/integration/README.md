@@ -1,4 +1,46 @@
-# Proposed public API
+# Engine integration
+
+## Graph events available now
+
+Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. Rendering the graph and handling pointer selection are separate milestones.
+
+```ts
+import { Unravel } from "@unravel/engine";
+
+const engine = new Unravel({ container });
+await engine.initialize();
+const unsubscribe = engine.on("relationshipDiscovered", ({ relationship }) => {
+  console.log(relationship.key.id);
+});
+
+const from = { type: "person", id: "1" };
+const to = { type: "company", id: "1" };
+engine.graph.upsertEntity({ key: from, record: {} });
+engine.graph.upsertEntity({ key: to, record: {} });
+engine.graph.select([from]);
+engine.graph.upsertRelationship({
+  key: { type: "transfer", id: "P1" }, from, to, record: { amount: 50 },
+});
+
+// Run this when the host unmounts.
+function cleanup() {
+  unsubscribe();
+  engine.dispose();
+}
+```
+
+| Event | When it fires |
+|---|---|
+| graphChanged | A successful upsert or removal. Each instance numbers changes from 1. The added, changed and removed arrays contain entity keys or full relationship keys. Removing a card includes incident relationships in the same delta. |
+| entitySelected | The ordered selection changes. The first occurrence of each key is kept. The last unique key is primary, or null when empty. Removal prunes selection after the graph change. |
+| relationshipDiscovered | A new relationship joins two entities already in the store. Its transactionId matches the preceding graphChanged event. Updating the same relationship does not rediscover it. |
+| graphError | Invalid input, a missing endpoint or selection, or a failed listener. Only operation and category are emitted. Invalid operations also throw synchronously. |
+
+Writes commit immediately. Notifications run in microtasks in commit order. Each listener gets a copy of the event as recorded at commit time. A snapshot read in a handler may already reflect later writes. An exception or rejected promise from one listener does not stop the others. Error listeners cannot trigger recursive error reports.
+
+Each subscription has its own idempotent unsubscribe function. Late subscribers receive no earlier notifications. Unsubscribe and disposal suppress queued callbacks that have not started. Already running listener work belongs to the host. Dispose is terminal and repeatable. Create a new instance to remount.
+
+## Planned integration API
 
 These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.
 
