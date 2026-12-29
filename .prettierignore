@@ -1,0 +1,8 @@
+prototypes
+docs
+schemas
+configurations
+.github
+*.md
+pnpm-lock.yaml
+**/dist
