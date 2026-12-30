@@ -7,7 +7,8 @@
       "baseUrl": "https://bank.invalid",
       "authentication": {
         "type": "none"
-      }
+      },
+      "connector": "mock"
     }
   },
   "entities": {
@@ -136,6 +137,19 @@
             ]
           }
         }
+      },
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "customer"
+              }
+            }
+          }
+        }
       }
     },
     "device": {
@@ -158,7 +172,20 @@
           "card": true,
           "details": true
         }
-      ]
+      ],
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "device"
+              }
+            }
+          }
+        }
+      }
     },
     "address": {
       "id": "id",
@@ -174,7 +201,20 @@
           "card": true,
           "details": true
         }
-      ]
+      ],
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "address"
+              }
+            }
+          }
+        }
+      }
     },
     "company": {
       "id": "id",
@@ -254,6 +294,19 @@
             ]
           }
         }
+      },
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "company"
+              }
+            }
+          }
+        }
       }
     },
     "payment": {
@@ -328,6 +381,19 @@
             ]
           }
         }
+      },
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "payment"
+              }
+            }
+          }
+        }
       }
     },
     "account": {
@@ -368,7 +434,20 @@
           "card": false,
           "details": true
         }
-      ]
+      ],
+      "details": {
+        "request": {
+          "api": "demo",
+          "endpoint": "/records/{{id}}",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "account"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "relationships": {

@@ -38,7 +38,7 @@ Use the .spec.ts suffix for Playwright and import test and expect from ./fixture
 
 Call `createBankingFixture()` from [banking.ts](../apps/web/src/demo/banking.ts) to obtain fresh synthetic records. The default seed is 42. A different unsigned 32-bit integer changes the background payment destinations and amounts while preserving IDs and the eight scenario payments. Dates use UTC, and amounts are whole Danish kroner. No data is generated on import.
 
-The 1,940 records comprise 100 customers, 20 companies, 180 accounts, 1,500 payments, 80 devices and 60 addresses. Resolve each payment's senderAccountId and receiverAccountId through accounts, then follow ownerIds to customers or companies. Joint account A180 is reserved for the ownership path. The future mock connector will adapt these normalized records to endpoint response shapes. The archived prototype keeps its existing dataset.
+The 1,940 records comprise 100 customers, 20 companies, 180 accounts, 1,500 payments, 80 devices and 60 addresses. Resolve each payment's senderAccountId and receiverAccountId through accounts, then follow ownerIds to customers or companies. Joint account A180 is reserved for the ownership path. The [mock connector](../apps/web/src/demo/mock.ts) serves these records in memory. Run `pnpm test tests/mock.test.ts` for configured requests and isolation checks. The browser test in `tests/browser/mock.spec.ts` disconnects the network after loading the app and follows all four paths under the request guard. The archived prototype keeps its existing dataset.
 
 | Investigation | Reproducible path |
 |---|---|

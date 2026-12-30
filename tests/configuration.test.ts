@@ -9,7 +9,11 @@ it.each([bank, github, demo, access])(
   "validates $name locally without changing it",
   (sample) => {
     const original = structuredClone(sample);
-    expect(validateConfiguration(sample)).toEqual([]);
+    expect(
+      validateConfiguration(sample, {
+        connectors: sample === demo ? ["mock"] : [],
+      }),
+    ).toEqual([]);
     expect(sample).toEqual(original);
   },
 );

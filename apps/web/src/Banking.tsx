@@ -1,7 +1,11 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
-  buildRestRequest,
+  describeCard,
+  normalizeResults,
+  type Entity,
+  type ResultMapping,
+  type GraphKey,
   RequestFailure,
   validateConfiguration,
   minZoom,
@@ -39,7 +43,9 @@ interface BankingProps {
   onReplace: (config: Configuration, theme: Theme) => void;
 }
 export function Banking({ onReplace }: BankingProps) {
-  const [errors] = useState(() => validateConfiguration(configuration));
+  const [errors] = useState(() =>
+    validateConfiguration(configuration, { connectors: ["mock"] }),
+  );
   if (!errors.length) return <BankingGraph onReplace={onReplace} />;
   return (
     <main className={css.shell} data-theme={initialTheme()}>
@@ -64,11 +70,7 @@ export function Banking({ onReplace }: BankingProps) {
 
 function BankingGraph({ onReplace }: BankingProps) {
   const [loadingConfig, setLoadingConfig] = useState(false);
-  const [{ views, results }] = useState(bankingPreview);
-  const byId = useMemo(
-    () => new Map(results.map((row) => [row.card.key.id, row])),
-    [results],
-  );
+  const [{ views, results, connector }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
   const [paused, setPaused] = useState(false);
@@ -96,7 +98,7 @@ function BankingGraph({ onReplace }: BankingProps) {
   const [timeline, setTimeline] = useState({
     canUndo: false,
     canRedo: false,
-    ids: new Set<string>(),
+    ids: new Map<string, string>(),
     links: 0,
   });
   const [count, setCount] = useState(0);
@@ -109,7 +111,7 @@ function BankingGraph({ onReplace }: BankingProps) {
   const term = query.trim().toLowerCase();
   const [response, setResponse] = useState<{
     term: string;
-    rows: typeof results;
+    rows: CardDescription[];
     cancel?: () => void;
     message?: string;
     action?: string;
@@ -136,7 +138,13 @@ function BankingGraph({ onReplace }: BankingProps) {
           tools.current!.getBoundingClientRect().top,
         ) +
         16;
-      return { top, bottom, left: 24, right: 24 };
+      const panel = host.parentElement?.querySelector("aside");
+      return {
+        top,
+        bottom,
+        left: 24,
+        right: panel && host.clientWidth >= 1000 ? panel.clientWidth + 40 : 24,
+      };
     };
     const engine = new Unravel({
       navigation: {
@@ -174,39 +182,14 @@ function BankingGraph({ onReplace }: BankingProps) {
       const snapshot = engine.graph.snapshot();
       setTimeline({
         ...engine.graph.history,
-        ids: new Set(snapshot.entities.map((e) => e.key.id)),
+        ids: new Map(snapshot.entities.map((e) => [e.key.id, toCard(e).title])),
         links: snapshot.relationships.length,
       });
     };
-    // This local index spans every card type in the preview.
-    const simulate = recoveryExample();
-    engine.registerConnector("mock", {
-      async execute(request, signal) {
-        const { url } = buildRestRequest(configuration.apis, request);
-        const query = url.searchParams.get("q") ?? "";
-        const ids = results
-          .filter((row) => row.text.includes(query))
-          .map((row) => row.card.key.id);
-        const after = url.searchParams.get("after");
-        if (after !== null) {
-          const simulated = await simulate(signal);
-          if (simulated) return simulated;
-        }
-        const start =
-          after === null
-            ? 0
-            : ids.findIndex((id) => "record/" + id === after) + 1;
-        if (after !== null && !start)
-          throw new Error("Unknown search position.");
-        const items = ids.slice(
-          start,
-          start + Number(url.searchParams.get("limit")),
-        );
-        const cursor =
-          start + items.length < ids.length ? "record/" + items.at(-1) : null;
-        return { status: 200, data: { items, cursor, total: ids.length } };
-      },
-    });
+    engine.registerConnector(
+      configuration.apis.demo.connector,
+      connector(recoveryExample()),
+    );
     // Two local additions demonstrate batch history.
     const first: GraphEdit[] = [],
       rest: GraphEdit[] = [];
@@ -263,7 +246,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       engine.dispose();
       graph.current = null;
     };
-  }, [view, motion, results]);
+  }, [view, motion, connector]);
 
   useEffect(() => {
     setResponse(undefined);
@@ -288,11 +271,10 @@ function BankingGraph({ onReplace }: BankingProps) {
       },
       {
         signal,
-        validateRows: (ids) =>
-          ids.every((id) => typeof id === "string" && byId.has(id)),
+        validateRows: (rows) => rows.every(isDemoEntity),
       },
     );
-    let rows: typeof results = [];
+    let rows: CardDescription[] = [];
     let total = 0;
     async function load() {
       if (batch.pending || signal.aborted) return;
@@ -301,7 +283,7 @@ function BankingGraph({ onReplace }: BankingProps) {
         const page = await batch.loadMore();
         if (signal.aborted || graph.current !== engine) return;
         const previous = rows.length;
-        rows = rows.concat(page.rows.map((id) => byId.get(id as string)!));
+        rows = rows.concat(page.rows.filter(isDemoEntity).map(toCard));
         total = page.total ?? rows.length;
         setResponse({
           term,
@@ -336,7 +318,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     }
     void load();
     return () => controller.abort();
-  }, [term, view, byId]);
+  }, [term, view]);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (response?.focusIndex !== undefined)
@@ -344,8 +326,7 @@ function BankingGraph({ onReplace }: BankingProps) {
   }, [response]);
   useEffect(() => graph.current?.setTheme(theme), [theme, view]);
   function endpoint(id: string) {
-    const card = byId.get(id)!.card;
-    return card.title + " · " + id;
+    return timeline.ids.get(id) + " · " + id;
   }
   function target(event: MouseEvent) {
     const point = { x: event.offsetX, y: event.offsetY };
@@ -521,7 +502,7 @@ function BankingGraph({ onReplace }: BankingProps) {
                 !response.cancel && !response.message && "No matching records"
               ) : (
                 <div className={css.resultRows}>
-                  {matches.map(({ card }, i) => (
+                  {matches.map((card, i) => (
                     <button
                       key={card.key.id}
                       tabIndex={i === 0 ? 0 : -1}
@@ -795,10 +776,12 @@ function BankingGraph({ onReplace }: BankingProps) {
                 {selected.label} · {selected.subtitle}
               </small>
               <h2>{selected.title}</h2>
-              <dl>
-                <DetailFields fields={selected.fields} />
-              </dl>
-              {!timeline.ids.has(selected.key.id) && <p>Outside this view</p>}
+              <RecordInspector
+                key={selected.key.id}
+                graph={graph}
+                card={selected}
+                present={timeline.ids.has(selected.key.id)}
+              />
             </>
           )}{" "}
         </aside>
@@ -823,4 +806,167 @@ export function DetailFields({ fields }: { fields: readonly TextField[] }) {
         <dd>{f.value || "—"}</dd>
       </div>
     ));
+}
+
+function isDemoEntity(value: unknown): value is Entity {
+  const entity = value as Partial<Entity> | null;
+  return (
+    typeof entity?.key?.id === "string" &&
+    Object.hasOwn(cards, entity.key.type) &&
+    entity.record?.id === entity.key.id
+  );
+}
+
+function toCard(entity: Entity) {
+  return describeCard(entity, cards[entity.key.type as keyof typeof cards]);
+}
+
+type GraphRef = React.RefObject<Unravel | null>;
+
+function RecordInspector({
+  graph,
+  card,
+  present,
+}: {
+  graph: GraphRef;
+  card: CardDescription;
+  present: boolean;
+}) {
+  const { id, type } = card.key;
+  const config = cards[type as keyof typeof cards];
+  const [detail, setDetail] = useState<CardDescription>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const request = config.details.request;
+    const batch = graph.current!.createResultBatch(
+      "mock",
+      { ...request, variables: { id } },
+      { signal },
+    );
+    void batch
+      .loadMore()
+      .then((page) => {
+        if (signal.aborted) return;
+        const [entity] = normalizeResults(
+          configuration,
+          request.map,
+          page.rows,
+        ).entities;
+        if (!entity || entity.key.id !== id || entity.key.type !== type)
+          throw new Error("Unmatched banking record");
+        setDetail(toCard(entity));
+      })
+      .catch(() => {
+        if (!signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [graph, id, type, config, attempt]);
+  return (
+    <>
+      <dl>
+        <DetailFields fields={(detail ?? card).fields} />
+      </dl>
+      {failed && (
+        <button
+          className={css.expand}
+          onClick={() => {
+            setFailed(false);
+            retry(attempt + 1);
+          }}
+        >
+          Retry details
+        </button>
+      )}
+      {!present ? (
+        <p>Outside this view</p>
+      ) : (
+        "actions" in config && (
+          <div className={css.actions}>
+            <small>Explore connections</small>
+            {Object.values(config.actions).map((action) => (
+              <Expansion
+                key={action.endpoint}
+                graph={graph}
+                source={card.key}
+                action={action}
+              />
+            ))}
+          </div>
+        )
+      )}
+    </>
+  );
+}
+
+function Expansion({
+  graph,
+  source,
+  action,
+}: {
+  graph: GraphRef;
+  source: GraphKey;
+  action: { api: string; endpoint: string; label: string; map: ResultMapping };
+}) {
+  const batch = useRef<ReturnType<Unravel["createResultBatch"]> | null>(null);
+  const [loaded, setLoaded] = useState<number>();
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(
+    () => () => {
+      batch.current?.cancel();
+      batch.current = null;
+    },
+    [],
+  );
+  async function expand() {
+    const engine = graph.current!;
+    const request = (batch.current ??= engine.createResultBatch(
+      "mock",
+      { ...action, variables: { id: source.id } },
+      { parent: source },
+    ));
+    if (request.pending) return;
+    try {
+      const page = await request.loadMore();
+      if (request !== batch.current || graph.current !== engine) return;
+      const { entities, relationships } = normalizeResults(
+        configuration,
+        action.map,
+        page.rows,
+        source,
+      );
+      const edits: GraphEdit[] = entities.map((entity) => ({
+        operation: "upsertEntity",
+        entity,
+      }));
+      for (const relationship of relationships)
+        edits.push({ operation: "upsertRelationship", relationship });
+      if (edits.length) {
+        const before = engine.graph.entityKeys().length;
+        engine.graph.batch(edits);
+        if (engine.graph.entityKeys().length > before) engine.fitToScreen();
+      }
+      setLoaded(page.loaded);
+      setMore(page.hasMore);
+      setFailed(false);
+    } catch {
+      if (request === batch.current) setFailed(true);
+    }
+  }
+  return (
+    <button
+      className={css.expand}
+      onClick={() => void expand()}
+      disabled={loaded !== undefined && !more}
+    >
+      {failed ? "Retry · " : more ? "Load more · " : ""}
+      {action.label}
+      <span>
+        {loaded === undefined ? "＋" : loaded === 0 ? "None" : loaded}
+      </span>
+    </button>
+  );
 }
