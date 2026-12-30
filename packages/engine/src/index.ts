@@ -1,3 +1,4 @@
+export { createResultBatch, type ResultPage } from "./connectors/pagination.js";
 export {
   SessionCredentials,
   type CredentialProvider,

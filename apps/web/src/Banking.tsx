@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Unravel,
   buildRestRequest,
+  createResultBatch,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -63,6 +64,10 @@ export function Banking({ onReplace }: BankingProps) {
 function BankingGraph({ onReplace }: BankingProps) {
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, results }] = useState(bankingPreview);
+  const byId = useMemo(
+    () => new Map(results.map((row) => [row.card.key.id, row])),
+    [results],
+  );
   const [index, select] = useState(0);
   const view = views[index]!;
   const [paused, setPaused] = useState(false);
@@ -104,6 +109,9 @@ function BankingGraph({ onReplace }: BankingProps) {
   const [response, setResponse] = useState<{
     term: string;
     rows: typeof results | null;
+    total?: number;
+    more?: () => void;
+    focusIndex?: number;
   }>();
   const matches = response?.term === term ? (response.rows ?? []) : [];
 
@@ -236,42 +244,54 @@ function BankingGraph({ onReplace }: BankingProps) {
   }, [view, motion, results]);
 
   useEffect(() => {
+    setResponse(undefined);
     if (!term) return;
     const controller = new AbortController();
     const { signal } = controller;
-    void graph
-      .current!.connectors.execute(
-        "mock",
-        {
-          api: "demo",
-          endpoint: "/records?q={{query}}",
-          method: "GET",
-          variables: { query: term },
-        },
-        signal,
-      )
-      .then(
-        ({ status, data }) => {
-          if (signal.aborted) return;
-          if (status !== 200 || !Array.isArray(data)) {
-            setResponse({ term, rows: null });
-            return;
-          }
-          const ids = new Set(data);
-          setResponse({
-            term,
-            rows: results.filter((row) => ids.has(row.card.key.id)),
-          });
-        },
-        () => {
-          if (!signal.aborted) setResponse({ term, rows: null });
-        },
-      );
+    const batch = createResultBatch(graph.current!.connectors, "mock", {
+      api: "demo",
+      endpoint: "/records?q={{query}}",
+      variables: { query: term },
+    });
+    let rows: typeof results = [];
+    let pending = false;
+    async function load() {
+      if (pending) return;
+      pending = true;
+      try {
+        const page = await batch.loadMore(signal);
+        if (signal.aborted) return;
+        const added = page.rows.map((id) => {
+          const row = typeof id === "string" && byId.get(id);
+          if (!row) throw new Error("Unknown banking record.");
+          return row;
+        });
+        const previous = rows.length;
+        rows = rows.concat(added);
+        setResponse({
+          term,
+          rows,
+          total: page.total ?? rows.length,
+          ...(page.hasMore ? { more: load } : {}),
+          ...(previous ? { focusIndex: previous } : {}),
+        });
+      } catch {
+        if (!signal.aborted) setResponse({ term, rows: null });
+      } finally {
+        pending = false;
+      }
+    }
+    void load();
     return () => controller.abort();
-  }, [term, view, results]);
+  }, [term, view, byId]);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (response?.focusIndex !== undefined)
+      list.current?.querySelectorAll("button")[response.focusIndex]?.focus();
+  }, [response]);
   useEffect(() => graph.current?.setTheme(theme), [theme, view]);
   function endpoint(id: string) {
-    const card = results.find((row) => row.card.key.id === id)!.card;
+    const card = byId.get(id)!.card;
     return card.title + " · " + id;
   }
   function target(event: MouseEvent) {
@@ -393,14 +413,13 @@ function BankingGraph({ onReplace }: BankingProps) {
             const current = e.target as HTMLElement;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              const first = e.currentTarget.querySelector("button");
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll("button"),
+              );
+              const index = buttons.findIndex((button) => button === current);
               const next =
-                current === input
-                  ? first
-                  : e.key === "ArrowUp"
-                    ? current.previousElementSibling
-                    : current.nextElementSibling;
-              (next instanceof HTMLElement ? next : input).focus();
+                index < 0 ? 0 : index + (e.key === "ArrowUp" ? -1 : 1);
+              (buttons[next] ?? input).focus();
             } else if (
               e.key === "Enter" &&
               current === input &&
@@ -441,26 +460,43 @@ function BankingGraph({ onReplace }: BankingProps) {
           />
           {term && response?.term === term && (
             <div
+              ref={list}
               className={css.results}
               onMouseDown={(e) => e.preventDefault()}
             >
-              {response.rows === null
-                ? "Search unavailable"
-                : matches.length === 0
-                  ? "No matching records"
-                  : matches.map(({ card }, i) => (
-                      <button
-                        key={card.key.id}
-                        tabIndex={i === 0 ? 0 : -1}
-                        onClick={() => {
-                          fromSearch.current = true;
-                          inspect(card);
-                          search("");
-                        }}
-                      >
-                        {card.key.id} · {card.title}
-                      </button>
-                    ))}
+              {response.rows === null ? (
+                "Search unavailable"
+              ) : matches.length === 0 ? (
+                "No matching records"
+              ) : (
+                <div className={css.resultRows}>
+                  {matches.map(({ card }, i) => (
+                    <button
+                      key={card.key.id}
+                      tabIndex={i === 0 ? 0 : -1}
+                      onClick={() => {
+                        fromSearch.current = true;
+                        inspect(card);
+                        search("");
+                      }}
+                    >
+                      {card.key.id} · {card.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {matches.length > 0 && (
+                <div className={css.resultCount}>
+                  <span aria-live="polite">
+                    {matches.length.toLocaleString("en-US")} of{" "}
+                    {response.total?.toLocaleString("en-US")}{" "}
+                    {response.total === 1 ? "result" : "results"}
+                  </span>
+                  {response.more && (
+                    <button onClick={response.more}>Load more</button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

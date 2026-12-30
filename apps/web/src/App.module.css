@@ -190,7 +190,8 @@
   left: 0;
   right: 0;
   max-height: 55vh;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
   padding: 8px;
 }
 .results button {
@@ -545,8 +546,29 @@
 .shell .results button:focus-visible {
   background: var(--border);
 }
-.results {
+.resultRows {
+  overflow: auto;
   scroll-padding: 8px;
+  overscroll-behavior: contain;
+}
+.resultCount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 6px 0 0 12px;
+  min-height: 36px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.resultCount button {
+  width: auto;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 9px 12px;
 }
 .selection button {
   border-radius: 8px;

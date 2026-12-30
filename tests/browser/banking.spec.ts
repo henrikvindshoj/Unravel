@@ -167,3 +167,34 @@ test("account details show nested ownership and payment counts including zero", 
     "0",
   ]);
 });
+
+test("search reveals ordered local batches on demand and resets for the next query", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/?banking");
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeVisible();
+  await context.setOffline(true);
+  await search.fill("Payment");
+  const menu = page.getByRole("search");
+  const rows = menu.getByRole("button", { name: /^P\d+ ·/ });
+  const more = menu.getByRole("button", { name: "Load more" });
+  await expect(rows).toHaveCount(20);
+  await expect(menu).toContainText("20 of 1,500 results");
+  const first = await rows.allTextContents();
+  await more.click();
+  await expect(rows).toHaveCount(40);
+  await expect(rows.nth(20)).toBeFocused();
+  expect((await rows.allTextContents()).slice(0, 20)).toEqual(first);
+  await search.fill("Alice");
+  await expect(menu).toContainText("20 of 26 results");
+  await more.press("Enter");
+  await expect(menu).toContainText("26 of 26 results");
+  await expect(more).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary")).toContainText("A122");
+  await page.keyboard.press("Escape");
+  await search.fill("Alice");
+  await expect(menu).toContainText("20 of 26 results");
+});
