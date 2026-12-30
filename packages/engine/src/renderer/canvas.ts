@@ -85,6 +85,15 @@ export class CanvasRenderer {
         after: before.map((card) => ({ ...card, pinned: false })),
       });
   }
+  #motionOverride: boolean | undefined;
+  setReducedMotion(reduce: boolean) {
+    this.#motionOverride = reduce;
+    if (reduce && this.#fit) this.#fit.duration = 0;
+    this.#schedule();
+  }
+  get #reduceLayout() {
+    return this.#motionOverride ?? this.source?.physics?.reducedMotion;
+  }
   get physicsPaused() {
     return this.#layout?.paused ?? false;
   }
@@ -115,7 +124,7 @@ export class CanvasRenderer {
       cards.map((c) => ({ ...c, id: identity(c.key) })),
       undo,
     );
-    if (this.#layout && (undo || this.source?.physics?.reducedMotion)) {
+    if (this.#layout && (undo || this.#reduceLayout)) {
       while (this.#layout.active) this.#layout.tick();
       this.#scene?.reposition();
     }
@@ -262,6 +271,7 @@ export class CanvasRenderer {
   }
   fitToScreen(animate = true) {
     const reduced =
+      this.#motionOverride ??
       this.navigation?.reducedMotion ??
       this.#window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.#fit = {
@@ -366,11 +376,7 @@ export class CanvasRenderer {
       );
     }
     // Resume and graph edits both settle before drawing in reduced motion.
-    if (
-      !this.#drag &&
-      this.source?.physics?.reducedMotion &&
-      this.#layout?.active
-    ) {
+    if (!this.#drag && this.#reduceLayout && this.#layout?.active) {
       while (this.#layout.active) this.#layout.tick();
       this.#scene?.reposition();
     }

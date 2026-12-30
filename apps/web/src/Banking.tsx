@@ -9,6 +9,7 @@ import {
   type GraphEdit,
 } from "@unravel/engine";
 import { bankingPreview, cards, relationships } from "./demo/preview";
+import { Workspace } from "./Workspace";
 import css from "./App.module.css";
 
 const sceneHeights: Record<string, number> = {
@@ -24,9 +25,20 @@ export function Banking() {
   const [paused, setPaused] = useState(false);
   const [settling, setSettling] = useState(false);
   const [pins, setPins] = useState(0);
-  const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)",
-  ).matches;
+  const [motion] = useState(() =>
+    window.matchMedia("(prefers-reduced-motion: reduce)"),
+  );
+  const [reducedMotion, setReducedMotion] = useState(motion.matches);
+  const closeDetails = useRef<HTMLButtonElement>(null);
+  const fromSearch = useRef(false);
+  useEffect(() => {
+    function change() {
+      setReducedMotion(motion.matches);
+      graph.current?.setReducedMotion(motion.matches);
+    }
+    motion.addEventListener("change", change);
+    return () => motion.removeEventListener("change", change);
+  }, [motion]);
   const [theme, setTheme] = useState<Theme>(
     new URLSearchParams(location.search).get("theme") === "light"
       ? "light"
@@ -58,7 +70,7 @@ export function Banking() {
 
   useEffect(() => {
     const host = container.current!;
-    if (reducedMotion) setSettling(false);
+    setSettling(false);
     const hub = view.name === "Customer hub";
     let manual = false,
       initializing = false;
@@ -78,7 +90,7 @@ export function Banking() {
     const engine = new Unravel({
       navigation: {
         margins,
-        reducedMotion,
+        reducedMotion: motion.matches,
         onChange: (camera) => {
           if (!initializing) manual = true;
           setZoom(camera.zoom);
@@ -90,7 +102,7 @@ export function Banking() {
         relationships,
         physics: {
           seed: 42,
-          reducedMotion,
+          reducedMotion: motion.matches,
           onSettling: setSettling,
           fixed: (key) => hub && key.id === "U101",
         },
@@ -171,8 +183,8 @@ export function Banking() {
       engine.dispose();
       graph.current = null;
     };
-  }, [view, reducedMotion]);
-  useEffect(() => graph.current?.setTheme(theme), [theme, view, reducedMotion]);
+  }, [view, motion]);
+  useEffect(() => graph.current?.setTheme(theme), [theme, view]);
   function endpoint(id: string) {
     const card = results.find((row) => row.card.key.id === id)!.card;
     return card.title + " · " + id;
@@ -181,7 +193,20 @@ export function Banking() {
     const point = { x: event.offsetX, y: event.offsetY };
     return graph.current?.cardAt(point) ?? graph.current?.relationshipAt(point);
   }
+  useEffect(() => {
+    if (selected && fromSearch.current) closeDetails.current?.focus();
+  }, [selected]);
+  function dismissDetails() {
+    if (fromSearch.current) searchBar.current?.focus();
+    else container.current?.focus();
+    close();
+  }
+  function fit() {
+    close();
+    graph.current?.fitToScreen();
+  }
   function close() {
+    fromSearch.current = false;
     inspect(undefined);
     search("");
   }
@@ -223,12 +248,19 @@ export function Banking() {
       className={css.shell}
       data-theme={theme}
       onKeyDown={(e) => {
-        if (e.key === "Escape") close();
+        if (e.key === "Escape") {
+          if (selected) dismissDetails();
+          else if (term) {
+            searchBar.current?.focus();
+            close();
+          }
+        }
       }}
     >
       <div
         className={css.canvas}
         ref={container}
+        tabIndex={-1}
         onPointerDown={(e) => {
           if (e.shiftKey) close();
         }}
@@ -253,14 +285,55 @@ export function Banking() {
         }}
         onClick={(e) => {
           search("");
+          fromSearch.current = false;
           inspect(e.shiftKey ? undefined : target(e.nativeEvent));
         }}
       />
       <header className={css.header}>
-        <a className={css.brand} href="./">
-          Unravel <span>Banking preview</span>
-        </a>
-        <div className={css.find}>
+        <Workspace onFit={fit} onSearch={() => searchBar.current?.focus()} />
+        <div
+          className={css.find}
+          role="search"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) search("");
+          }}
+          onKeyDown={(e) => {
+            if (!term || !matches.length) return;
+            const input = searchBar.current!;
+            const current = e.target as HTMLElement;
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const first = e.currentTarget.querySelector("button");
+              const next =
+                current === input
+                  ? first
+                  : e.key === "ArrowUp"
+                    ? current.previousElementSibling
+                    : current.nextElementSibling;
+              (next instanceof HTMLElement ? next : input).focus();
+            } else if (
+              e.key === "Enter" &&
+              current === input &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              e.currentTarget.querySelector("button")?.click();
+            }
+          }}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
           <input
             ref={searchBar}
             type="search"
@@ -268,7 +341,7 @@ export function Banking() {
             placeholder={
               "Search " +
               results.length.toLocaleString("en-US") +
-              " records by name, ID or value"
+              " records by name or ID"
             }
             value={query}
             onChange={(e) => {
@@ -277,13 +350,18 @@ export function Banking() {
             }}
           />
           {term && (
-            <div className={css.results}>
+            <div
+              className={css.results}
+              onMouseDown={(e) => e.preventDefault()}
+            >
               {matches.length === 0
                 ? "No matching records"
-                : matches.map(({ card }) => (
+                : matches.map(({ card }, i) => (
                     <button
                       key={card.key.id}
+                      tabIndex={i === 0 ? 0 : -1}
                       onClick={() => {
+                        fromSearch.current = true;
                         inspect(card);
                         search("");
                       }}
@@ -294,7 +372,7 @@ export function Banking() {
             </div>
           )}
         </div>
-        <div className={css.controls}>
+        <div className={css.controls} role="group" aria-label="Graph controls">
           <div className={css.history} role="group" aria-label="Graph history">
             {(["undo", "redo"] as const).map((action) => {
               const undo = action === "undo";
@@ -385,7 +463,11 @@ export function Banking() {
         </button>
       )}
       {count > 0 && (
-        <div className={css.selection}>
+        <div
+          className={css.selection}
+          role="group"
+          aria-label="Selection actions"
+        >
           <button
             aria-label={"Clear selection, " + count + " selected"}
             onClick={() => {
@@ -409,7 +491,7 @@ export function Banking() {
           </button>
         </div>
       )}
-      <footer className={css.status}>
+      <footer className={css.status} role="status" aria-atomic="true">
         {timeline.ids.size} {timeline.ids.size === 1 ? "entity" : "entities"} ·{" "}
         {timeline.links} {timeline.links === 1 ? "connection" : "connections"}
       </footer>
@@ -445,14 +527,7 @@ export function Banking() {
         >
           +
         </button>
-        <button
-          aria-label="Fit graph"
-          title="Fit graph"
-          onClick={() => {
-            close();
-            graph.current?.fitToScreen();
-          }}
-        >
+        <button aria-label="Fit graph" title="Fit graph" onClick={fit}>
           <svg
             width="18"
             height="18"
@@ -494,7 +569,11 @@ export function Banking() {
             "from" in selected ? "Connection details" : "Record details"
           }
         >
-          <button aria-label="Close details" onClick={close}>
+          <button
+            ref={closeDetails}
+            aria-label="Close details"
+            onClick={dismissDetails}
+          >
             ×
           </button>
           {"from" in selected ? (

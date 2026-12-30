@@ -84,6 +84,8 @@ Pass `navigation: {}` when mounting to enable drag, scroll and pinch on the canv
 
 Call `engine.fitToScreen()` to frame the measured graph. Supply `navigation.margins` as a function returning `{ top, bottom, left, right }` in CSS pixels. Each side defaults to 24 pixels. Fit caps magnification at 115% and uses the same 12% floor as interactive zoom. An empty graph returns to the origin at 100%. Use `fitToScreen(false)` for immediate changes. Reduced motion skips the transition.
 
+Call `engine.setReducedMotion(true)` to settle the layout and finish camera transitions without animation. Pass `false` to allow animation again. This overrides both initial motion options without recreating the engine or clearing history. The banking preview listens for changes to `prefers-reduced-motion` and forwards the new value.
+
 The plain TypeScript example shows seven sample IDs on a temporary grid. Resize the window to compare the [wide 1× view](../images/renderer-wide.png) and [narrower 2× view](../images/renderer-retina.png). Marker D stays centred. The outer markers leave the viewport as the window narrows. The React opening screen still starts empty.
 
 ## Planned integration API
