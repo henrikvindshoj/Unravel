@@ -4,6 +4,12 @@ This is the production contract. The archived prototype uses a separate inline d
 
 ## Loading and validation
 
+Choose a local file or a direct public HTTPS link in [Load configuration](../images/load-dark.png). The app reads up to 1 MiB of UTF-8 JSON, validates it and presents a [review before replacement](../images/load-light.png). Only confirmation switches to a fresh empty graph. Cancelling discards the candidate. A cancelled download cannot replace a later selection.
+
+The engine exports `loadConfiguration(source, { signal, connectors })`. Supply a File or Blob for local use, or a string for HTTPS. Both options are optional. The promise resolves to a validated configuration without modifying the workspace. Abort the signal to cancel. A `ConfigurationLoadError` carries a message and an `errors` array with field diagnostics when available.
+
+URL loading performs a single GET without cookies, HTTP authentication, referrer or redirect following. The server must allow cross-origin reads through CORS when hosted on another origin. URLs with embedded user information or fragments are rejected. Use public links without tokens or private data. The loader never contacts APIs listed in the loaded document.
+
 Call `validateConfiguration` from `@unravel/engine` with parsed JSON. It returns an empty array for a configuration that passes schema and reference checks, or a list of `{ path, message }` errors. For example, a missing link identity points to `$.entities.customer.actions.payments.map.links[0].id`. Indexes start at zero. Names containing punctuation use quoted brackets.
 
 The engine compiles the bundled draft 2020-12 schema with Ajv on first use and reuses the validator. It leaves the input unchanged and never fetches a document’s `$schema` URL. Only the chosen authentication and pagination variants contribute field errors.

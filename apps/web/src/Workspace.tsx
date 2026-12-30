@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import css from "./App.module.css";
 
 export function Workspace({
+  onLoad,
   onSearch,
   onFit,
 }: {
+  onLoad: () => void;
   onSearch: () => void;
   onFit: () => void;
 }) {
@@ -112,6 +114,16 @@ export function Workspace({
             }}
           >
             Search records
+          </button>
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => {
+              dismiss();
+              onLoad();
+            }}
+          >
+            Load configuration
           </button>
           <button
             role="menuitem"

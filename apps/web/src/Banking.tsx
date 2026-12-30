@@ -7,6 +7,7 @@ import {
   type CardDescription,
   type TextField,
   type RelationshipDescription,
+  type Configuration,
   type Theme,
   type GraphEdit,
 } from "@unravel/engine";
@@ -16,6 +17,7 @@ import {
   relationships,
   configuration,
 } from "./demo/preview";
+import { ConfigurationDialog } from "./ConfigurationDialog";
 import { Workspace } from "./Workspace";
 import css from "./App.module.css";
 
@@ -30,9 +32,12 @@ function initialTheme(): Theme {
     ? "light"
     : "dark";
 }
-export function Banking() {
+interface BankingProps {
+  onReplace: (config: Configuration, theme: Theme) => void;
+}
+export function Banking({ onReplace }: BankingProps) {
   const [errors] = useState(() => validateConfiguration(configuration));
-  if (!errors.length) return <BankingGraph />;
+  if (!errors.length) return <BankingGraph onReplace={onReplace} />;
   return (
     <main className={css.shell} data-theme={initialTheme()}>
       <section className={css.problem} role="alert">
@@ -54,7 +59,8 @@ export function Banking() {
   );
 }
 
-function BankingGraph() {
+function BankingGraph({ onReplace }: BankingProps) {
+  const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, results }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
@@ -247,6 +253,7 @@ function BankingGraph() {
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
+    if (loadingConfig) return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
@@ -270,7 +277,7 @@ function BankingGraph() {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [loadingConfig]);
   return (
     <main
       className={css.shell}
@@ -318,7 +325,11 @@ function BankingGraph() {
         }}
       />
       <header className={css.header}>
-        <Workspace onFit={fit} onSearch={() => searchBar.current?.focus()} />
+        <Workspace
+          onLoad={() => setLoadingConfig(true)}
+          onFit={fit}
+          onSearch={() => searchBar.current?.focus()}
+        />
         <div
           className={css.find}
           role="search"
@@ -639,6 +650,13 @@ function BankingGraph() {
             </>
           )}{" "}
         </aside>
+      )}
+      {loadingConfig && (
+        <ConfigurationDialog
+          current={configuration.name}
+          onCancel={() => setLoadingConfig(false)}
+          onApply={(config) => onReplace(config, theme)}
+        />
       )}
     </main>
   );

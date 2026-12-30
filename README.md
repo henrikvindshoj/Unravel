@@ -32,6 +32,14 @@ In **Customer hub**, Henrik stays in the centre while two accounts, a device, an
 
 ![Nine cards in the settled Customer hub](docs/images/hub-dark.png)
 
+## Load a configuration
+
+Choose **Load configuration** on the home screen or in the **Unravel** menu of the banking preview. Select [banking.json](configurations/banking.json) or [github.json](configurations/github.json) from a local checkout, or enter a public HTTPS link to a JSON file and select **Review URL**.
+
+Review the names and version. **Open workspace** starts a new empty graph. **Replace workspace** clears the current graph and history after confirmation. Cancel or press Escape to keep the current workspace. Invalid documents and failed downloads leave it intact.
+
+The configuration stays in memory until you reload or leave the page. Loading the banking configuration starts empty. Choose **Open banking preview** on the home screen for the six offline scenarios. Live API search is planned for a later milestone.
+
 ## Archived prototype
 
 Download [the standalone prototype](prototypes/unravel-v1.html) and open it locally in a desktop browser. Choose **Explore banking demo**, then right-click Henrik Larsen and Peter Madsen in turn and select **Devices**. Inspect the shared MacBook. Shift-click both customers to try a group action.
