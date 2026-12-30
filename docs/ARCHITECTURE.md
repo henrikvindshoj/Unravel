@@ -29,7 +29,7 @@ Use strict TypeScript, pnpm workspaces, Vite, CSS Modules and custom properties.
 
 ## Empty start and unsaved changes
 
-The home screen mounts no engine. A local workspace summary reads only the names and counts for display and never applies the embedded configuration or graph. The banking preview marks its seeded history position with `engine.graph.markClean()`. Read `engine.graph.dirty` after a command or replay. It tracks graph and layout commands, including branches and eviction, without storing another snapshot. Marking a position clean preserves undo and redo. An edit that exceeds history limits still needs a warning.
+The home screen mounts no engine. The file dialog validates a detached snapshot and displays names, counts and API origins. Confirmation replaces the session, disposes outstanding requests and clears credentials. A new graph store starts with the saved records and placements before the first render. This bypasses history, demo seeding, automatic fitting and detail requests. The banking preview marks its seeded history position with `engine.graph.markClean()`. Read `engine.graph.dirty` after a command or replay. It tracks graph and layout commands, including branches and eviction, without storing another snapshot. Marking a position clean preserves undo and redo. An edit that exceeds history limits still needs a warning.
 
 ## Boundaries
 

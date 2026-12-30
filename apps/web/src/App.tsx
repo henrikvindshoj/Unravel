@@ -17,6 +17,7 @@ import {
   SessionCredentials,
   createRestConnector,
   type Theme,
+  type WorkspaceSnapshot,
   type Configuration,
 } from "@unravel/engine";
 import css from "./App.module.css";
@@ -39,7 +40,23 @@ export function App({ banking = false }: { banking?: boolean }) {
   const [active, setActive] = useState<Configuration>();
   const credentials = useMemo(() => new SessionCredentials(), [active]);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
-  const showDemo = banking && !active;
+  const [workspace, setWorkspace] = useState<WorkspaceSnapshot>();
+  const showDemo = !active && (banking || !!workspace);
+  function open(data: WorkspaceSnapshot, currentTheme: Theme) {
+    change("");
+    inspect(undefined);
+    review(false);
+    showSettings(false);
+    bump((i) => i + 1);
+    setTheme(currentTheme);
+    setWorkspace(data);
+    const demo = Object.values(data.configuration.apis).some(
+      (api) => api.connector === "mock",
+    );
+    setActive(demo ? undefined : data.configuration);
+    if (!demo && banking)
+      window.history.replaceState(null, "", location.pathname);
+  }
   const [saving, setSaving] = useState(false);
   const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,6 +69,7 @@ export function App({ banking = false }: { banking?: boolean }) {
     if (!active || !container.current) return;
     const instance = new Unravel({
       container: container.current,
+      ...(workspace ? { workspace } : {}),
       adapters: {
         search: ({ query }) => {
           inspect(undefined);
@@ -71,7 +89,11 @@ export function App({ banking = false }: { banking?: boolean }) {
         },
       },
       navigation: {},
-      display: { cards: active.entities, relationships: active.relationships },
+      display: {
+        cards: active.entities,
+        relationships: active.relationships,
+        ...(workspace?.viewport.paused ? { physics: { seed: 42 } } : {}),
+      },
     });
     instance.registerConnector(
       "rest",
@@ -119,14 +141,19 @@ export function App({ banking = false }: { banking?: boolean }) {
       credentials.clear();
       instance.dispose();
     };
-  }, [active, showDemo, credentials]);
+  }, [active, showDemo, credentials, workspace]);
   useEffect(() => graph.current?.setTheme(theme), [theme, active]);
   if (showDemo)
     return (
       <Banking
+        key={generation}
+        workspace={workspace}
+        startTheme={workspace ? theme : undefined}
+        onOpen={open}
         onReplace={(config, theme) => {
           window.history.replaceState(null, "", location.pathname);
           setTheme(theme);
+          setWorkspace(undefined);
           setActive(config);
         }}
       />
@@ -235,6 +262,7 @@ export function App({ banking = false }: { banking?: boolean }) {
           </p>
           <div className={ui.actions}>
             <a href="./">Back to home</a>
+            <button onClick={() => review(true)}>Open workspace</button>
             <button onClick={() => setLoading(true)}>Load configuration</button>
           </div>
         </section>
@@ -257,7 +285,7 @@ export function App({ banking = false }: { banking?: boolean }) {
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v3M3 19l3-8h16l-3 9H4z" />
               </svg>
-              Open workspace<small>Preview a .unravel file</small>
+              Open workspace<small>Restore a .unravel file</small>
             </button>
             <a
               className={css.primary}
@@ -281,14 +309,21 @@ export function App({ banking = false }: { banking?: boolean }) {
         <SaveWorkspace
           graph={graph}
           configuration={active}
-          initialName={active.name}
+          initialName={workspace?.name ?? active.name}
           onClose={(saved) => {
             setSaving(false);
             if (saved) sync((s) => ({ ...s, dirty: false }));
           }}
         />
       )}
-      {reviewing && <WorkspaceReview onClose={() => review(false)} />}
+      {reviewing && (
+        <WorkspaceReview
+          replacing={!!active}
+          dirty={state.dirty}
+          onOpen={(data) => open(data, theme)}
+          onClose={() => review(false)}
+        />
+      )}
       {loading && (
         <ConfigurationDialog
           dirty={state.dirty}
@@ -299,6 +334,7 @@ export function App({ banking = false }: { banking?: boolean }) {
             inspect(undefined);
             bump((i) => i + 1);
             showSettings(true);
+            setWorkspace(undefined);
             setActive(config);
             setLoading(false);
           }}

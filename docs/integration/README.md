@@ -336,3 +336,9 @@ Open `vanilla.html?adapters` on the production preview. The [example source](../
 Call `await engine.serializeWorkspace(configuration, name)` on a mounted engine with its active configuration. The returned string is version 1.0 JSON. For a custom renderer, call the synchronous `serializeWorkspace({ name, configuration, ...engine.graph.snapshot(), placements, viewport })` with one placement per typed entity key and a viewport containing `x`, `y`, `zoom` and `paused`. Both paths validate against the workspace schema and reject files above 16 MiB.
 
 Serialization leaves history intact. The web app calls `engine.graph.markClean()` when it hands the file to the browser. The browser does not report whether the user completes the download. Store credentials in a session provider. All configuration and record fields are saved as plain text.
+
+## Restore a workspace
+
+Call `parseWorkspace(json, connectorNames)` before changing the current session. REST is available by default. Supply only additional connector names your host implements. The parser checks the version, schema, configuration references, record IDs, graph keys, endpoints, layout and size limits. It throws on failure and sends no requests.
+
+After confirmation, pass the returned object as `workspace` to a new `Unravel` instance. Use its embedded configuration for the display and connector definitions. Enable physics in the display to support pause and resume. Call `initialize()` to render the saved camera and layout. Start with fresh credentials and dispose the replaced instance to cancel pending work.

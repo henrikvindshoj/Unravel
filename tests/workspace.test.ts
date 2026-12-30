@@ -4,6 +4,7 @@ import config from "../schemas/config.schema.json";
 import workspace from "../schemas/workspace.schema.json";
 import { bankingPreview, configuration } from "../apps/web/src/demo/preview";
 import {
+  parseWorkspace,
   serializeWorkspace,
   Unravel,
   type Configuration,
@@ -92,4 +93,71 @@ it("measures the file size in UTF-8 bytes", () => {
   expect(() =>
     serializeWorkspace({ ...input, name: "ø".repeat(8 * 1024 * 1024) }),
   ).toThrow(/16 MiB/);
+});
+
+it("starts from detached records with a clean history and no replayed commands", () => {
+  const json = serializeWorkspace(input);
+  expect(() => parseWorkspace(json)).toThrow(/connector/);
+  const workspace = parseWorkspace(json, ["mock"]);
+  const engine = new Unravel({ workspace });
+  workspace.entities[0]!.record.id = "changed";
+  expect(engine.graph.snapshot()).toEqual({
+    entities: view.entities,
+    relationships: view.links,
+  });
+  expect(engine.graph.dirty).toBe(false);
+  expect(engine.graph.history).toMatchObject({
+    canUndo: false,
+    canRedo: false,
+    bytes: 0,
+  });
+  expect(engine.undo()).toBe(false);
+  engine.graph.upsertEntity({ ...view.entities[0]!, record: { id: "edit" } });
+  expect(engine.undo()).toBe(true);
+  expect(engine.graph.snapshot().entities).toEqual(view.entities);
+  expect(engine.graph.dirty).toBe(false);
+  engine.dispose();
+});
+
+it("rejects malformed or inconsistent input before mounting", () => {
+  const file = parseWorkspace(serializeWorkspace(input), ["mock"]);
+  const entity = file.entities[0]!,
+    link = file.relationships[0]!;
+  for (const patch of [
+    { version: "2.0" },
+    { savedAt: "invalid" },
+    { name: "  " },
+    { history: [] },
+    {
+      configuration: {
+        ...configuration,
+        search: [{ ...configuration.search[0], api: "unknown" }],
+      },
+    },
+    { entities: [...file.entities, entity] },
+    { entities: [{ ...entity, record: { id: "wrong" } }] },
+    {
+      entities: [
+        { ...entity, record: { ...entity.record, constructor: "unsafe" } },
+      ],
+    },
+    {
+      entities: [
+        { ...entity, record: { ...entity.record, data: "ø".repeat(524288) } },
+      ],
+    },
+    { entities: [{ ...entity, key: { ...entity.key, type: "unknown" } }] },
+    { relationships: [link, link] },
+    { relationships: [{ ...link, from: { ...link.from, id: "unknown" } }] },
+    { relationships: [{ ...link, key: { ...link.key, type: "unknown" } }] },
+    { viewport: { ...file.viewport, zoom: 0 } },
+    { viewport: { ...file.viewport, zoom: 1e300, x: 1e200 } },
+  ])
+    expect(() =>
+      parseWorkspace(JSON.stringify({ ...file, ...patch }), ["mock"]),
+    ).toThrow();
+  expect(() => parseWorkspace("{")).toThrow(SyntaxError);
+  expect(() => parseWorkspace(" ".repeat(16 * 1024 * 1024 + 1))).toThrow(
+    /16 MiB/,
+  );
 });

@@ -94,9 +94,7 @@ export function SaveWorkspace({
           records, including fields hidden on cards. Session credentials and
           undo history stay out of the file.
         </p>
-        <p className={ui.note}>
-          Opening a workspace currently shows a summary only.
-        </p>
+        <p className={ui.note}>Reopen this file offline with Open workspace.</p>
         {error && (
           <p role="alert" className={ui.error}>
             {error}
