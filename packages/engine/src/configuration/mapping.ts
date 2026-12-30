@@ -32,7 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // Validate before copying so neither getters nor custom serialization hooks run.
-function checkJSON(value: unknown, row: number, depth = 0) {
+export function checkJSON(value: unknown, row: number, depth = 0) {
   if (
     value === null ||
     typeof value === "string" ||

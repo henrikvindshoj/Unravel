@@ -127,3 +127,7 @@ Run `pnpm test tests/motion.test.ts tests/events.test.ts tests/expansion.test.ts
 ## Host adapters
 
 Run `pnpm test tests/adapters.test.ts` to check headless use, independent replacement, signal cancellation, input isolation and disposal. After building, run `pnpm test:browser tests/browser/adapters.spec.ts` to check the React search shortcut and the plain TypeScript example at `vanilla.html?adapters`. Compare the [dark](images/adapters-dark.png) and [light](images/adapters-light.png) versions. Confirm a change in one graph leaves the other graph’s selection, output and undo state intact.
+
+## Workspace downloads
+
+Run `pnpm test:browser tests/browser/workspace.spec.ts` after building. In the banking preview, move a card, pan, then open **Unravel → Save workspace**. Compare [dark](images/save-dark.png) and [light](images/save-light.png). Check the downloaded file offline and review its summary from the home screen. The configured workspace test checks that synthetic session credentials stay out of the download. The engine tests in `tests/workspace.test.ts` validate the file schema, round trip records and layout, and cover invalid graphs and file size limits.

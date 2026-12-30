@@ -1,3 +1,4 @@
+import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
 import { prepareAdditions } from "./Expansion";
 import { EntityMenu, type OpenMenu } from "./EntityMenu";
@@ -101,6 +102,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       close();
     }
   }
+  const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, connector }] = useState(bankingPreview);
   const [index, select] = useState(0);
@@ -322,7 +324,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
-    if (loadingConfig || leaving !== undefined) return;
+    if (saving || loadingConfig || leaving !== undefined) return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
@@ -346,7 +348,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [loadingConfig, leaving]);
+  }, [saving, loadingConfig, leaving]);
   return (
     <main
       className={css.shell}
@@ -400,6 +402,10 @@ function BankingGraph({ onReplace }: BankingProps) {
       <header className={css.header}>
         <Workspace
           onHome={() => navigate("home")}
+          onSave={() => {
+            close();
+            setSaving(true);
+          }}
           onLoad={() => setLoadingConfig(true)}
           onFit={fit}
           onSearch={() => graph.current?.ui.search()}
@@ -650,6 +656,17 @@ function BankingGraph({ onReplace }: BankingProps) {
             </button>
           </div>
         </dialog>
+      )}
+      {saving && (
+        <SaveWorkspace
+          graph={graph}
+          configuration={demoConfig}
+          initialName={view.name}
+          onClose={(saved) => {
+            setSaving(false);
+            if (saved) setDirty(false);
+          }}
+        />
       )}
       {loadingConfig && (
         <ConfigurationDialog

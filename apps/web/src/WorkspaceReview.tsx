@@ -1,9 +1,10 @@
+import { workspaceByteLimit } from "@unravel/engine";
 import { useEffect, useRef, useState } from "react";
 import ui from "./Configuration.module.css";
 
 // Preview only. Never mount records or dispatch requests from an unverified snapshot.
 async function readSummary(file: File) {
-  if (file.size > 16 * 1024 * 1024)
+  if (file.size > workspaceByteLimit)
     throw new Error("Choose a workspace up to 16 MiB.");
   const data = JSON.parse(await file.text());
   if (

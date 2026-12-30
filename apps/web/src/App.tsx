@@ -1,3 +1,4 @@
+import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
 import { EntityMenu, type OpenMenu } from "./EntityMenu";
 import { Search } from "./Search";
@@ -39,6 +40,7 @@ export function App({ banking = false }: { banking?: boolean }) {
   const credentials = useMemo(() => new SessionCredentials(), [active]);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
   const showDemo = banking && !active;
+  const [saving, setSaving] = useState(false);
   const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -191,6 +193,12 @@ export function App({ banking = false }: { banking?: boolean }) {
                 Redo
               </button>
               <button
+                aria-label="Save workspace"
+                onClick={() => setSaving(true)}
+              >
+                Save
+              </button>
+              <button
                 onClick={() => {
                   change("");
                   showSettings(!settings);
@@ -268,6 +276,17 @@ export function App({ banking = false }: { banking?: boolean }) {
             <a href="./vanilla.html">Plain TypeScript example</a>
           </div>
         </section>
+      )}
+      {saving && active && (
+        <SaveWorkspace
+          graph={graph}
+          configuration={active}
+          initialName={active.name}
+          onClose={(saved) => {
+            setSaving(false);
+            if (saved) sync((s) => ({ ...s, dirty: false }));
+          }}
+        />
       )}
       {reviewing && <WorkspaceReview onClose={() => review(false)} />}
       {loading && (
