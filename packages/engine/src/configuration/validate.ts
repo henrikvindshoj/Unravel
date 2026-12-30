@@ -1,3 +1,5 @@
+import { member } from "./path.js";
+import { checkReferences, type Configuration } from "./references.js";
 import Ajv, { type ErrorObject, type ValidateFunction } from "ajv/dist/2020.js";
 import schema from "../../../../schemas/config.schema.json" with { type: "json" };
 
@@ -27,15 +29,9 @@ function compile() {
     ownProperties: true,
     allErrors: true,
     discriminator: true,
-  }).compile(local);
+  }).compile<Configuration>(local);
 }
-let validator: ValidateFunction | undefined;
-
-function member(key: string) {
-  return /^[A-Za-z_$][\w$]*$/.test(key)
-    ? "." + key
-    : "[" + JSON.stringify(key) + "]";
-}
+let validator: ValidateFunction<Configuration> | undefined;
 
 function fieldPath(root: unknown, pointer: string) {
   let path = "$";
@@ -111,9 +107,12 @@ function describe(input: unknown, error: ErrorObject): ConfigurationError {
 }
 
 /** Validate parsed JSON without executing requests, mutating data or resolving external schemas. */
-export function validateConfiguration(input: unknown): ConfigurationError[] {
+export function validateConfiguration(
+  input: unknown,
+  options: { connectors?: readonly string[] } = {},
+): ConfigurationError[] {
   validator ??= compile();
-  if (validator(input)) return [];
+  if (validator(input)) return checkReferences(input, options.connectors);
   return (validator.errors ?? [])
     .filter((error) => error.keyword !== "propertyNames")
     .map((error) => describe(input, error));

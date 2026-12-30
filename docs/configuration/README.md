@@ -4,17 +4,22 @@ This is the production contract. The archived prototype uses a separate inline d
 
 ## Loading and validation
 
-Call `validateConfiguration` from `@unravel/engine` with parsed JSON. It returns an empty array for a structurally valid configuration, or a list of `{ path, message }` errors. For example, a missing link identity points to `$.entities.customer.actions.payments.map.links[0].id`. Indexes start at zero. Names containing punctuation use quoted brackets.
+Call `validateConfiguration` from `@unravel/engine` with parsed JSON. It returns an empty array for a configuration that passes schema and reference checks, or a list of `{ path, message }` errors. For example, a missing link identity points to `$.entities.customer.actions.payments.map.links[0].id`. Indexes start at zero. Names containing punctuation use quoted brackets.
 
 The engine compiles the bundled draft 2020-12 schema with Ajv on first use and reuses the validator. It leaves the input unchanged and never fetches a document’s `$schema` URL. Only the chosen authentication and pagination variants contribute field errors.
 
 The [banking preview](../../apps/web/src/demo/preview.json) validates its bundled settings before generating synthetic data. Its search runs locally. The API and request declarations illustrate the required structure and are never dispatched. See example errors in [dark](../images/configuration-dark.png) and [light](../images/configuration-light.png) mode.
 
-### Further checks before enabling requests
+### References and template scopes
 
-Structural validation alone cannot verify references, resolve templates or authorize network access. The following requirements also apply when implementing configuration loading and transport.
+After the schema check succeeds, the engine checks every search, action, details request and refresh. Names are case-sensitive. A failed lookup reports the field path and the names available in that scope. See the [dark](../images/references-dark.png) and [light](../images/references-light.png) preview examples.
 
-Use the [JSON Schema](../../schemas/config.schema.json) locally. Its canonical ID is a resolver key. Register schemas in memory without remote resolution. A workspace contains one configuration. Validate all references before transport. Reject unknown keys, unsafe headers, unresolved aliases, executable expressions, missing stable IDs and unsupported connectors. Errors identify the failing JSON path, expected value and known alternatives.
+- The default connector is `rest`. Pass additional trusted names with `validateConfiguration(data, { connectors: ["mock"] })`. These names apply to that call only. Validation never registers or invokes a connector.
+- Map entity and link types must exist in the corresponding configuration dictionaries. Link endpoints must name entity aliases in the same map. Entity actions, details and entity refresh may also reference `$source`. Search and relationship refresh have no source card.
+- Search endpoints and JSON body values may use only `{{query}}`. Entity requests use the source record. Relationship refresh uses the relationship record. Base URLs and JSON keys are literal.
+- Record templates allow dot paths such as `{{owner.login}}` in request values, entity titles and subtitles, and relationship labels. The root `query` is reserved for search. Expressions, unmatched delimiters and prototype access are rejected.
+
+The engine cannot determine which fields exist on a future API record from a card’s display properties. Check required values when resolving a request. Passing validation does not authorize network access. Transport must still verify origins, headers and credentials.
 
 ## Entities and relationships
 
