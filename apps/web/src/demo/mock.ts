@@ -1,0 +1,89 @@
+import {
+  buildRestRequest,
+  type Connector,
+  type ConnectorResponse,
+  type Entity,
+} from "@unravel/engine";
+import configuration from "./preview.json";
+
+type Action = { endpoint: string };
+export function bankingRoutes() {
+  const routes = new Map<string, unknown[]>();
+  function rows(id: string, action: Action) {
+    const path = action.endpoint.replace("{{id}}", encodeURIComponent(id));
+    if (!routes.has(path)) routes.set(path, []);
+    return routes.get(path)!;
+  }
+  return { routes, rows };
+}
+
+export function bankingConnector(
+  records: ReadonlyMap<string, Entity>,
+  index: readonly { id: string; text: string }[],
+  routes: ReadonlyMap<string, unknown[]>,
+  simulate?: (signal: AbortSignal) => Promise<ConnectorResponse | undefined>,
+): Connector {
+  const missing = { status: 404, data: null };
+  return {
+    async execute(request, signal) {
+      signal.throwIfAborted();
+      const { url, init } = buildRestRequest(configuration.apis, request);
+      if (init.method !== "GET") return { status: 405, data: null };
+      const { pathname, searchParams } = url;
+      if (pathname === "/records" || pathname === "/customers") {
+        const query = (searchParams.get("q") ?? "").trim().toLowerCase();
+        const matches = index.filter(
+          ({ id, text }) =>
+            text.includes(query) &&
+            (pathname === "/records" ||
+              records.get(id)!.key.type === "customer"),
+        );
+        if (pathname === "/customers")
+          return {
+            status: 200,
+            data: structuredClone(
+              matches.map(({ id }) => records.get(id)!.record),
+            ),
+          };
+        const after = searchParams.get("after");
+        if (after !== null && simulate) {
+          const failure = await simulate(signal);
+          if (failure) return failure;
+        }
+        const start =
+          after === null
+            ? 0
+            : matches.findIndex(({ id }) => "record/" + id === after) + 1;
+        const limit = Number(searchParams.get("limit") ?? 20);
+        if (
+          (after !== null && !start) ||
+          !Number.isSafeInteger(limit) ||
+          limit < 1
+        )
+          return { status: 400, data: null };
+        const page = matches.slice(start, start + limit);
+        const items = page.map(({ id }) => records.get(id)!);
+        const cursor =
+          start + items.length < matches.length
+            ? "record/" + page.at(-1)!.id
+            : null;
+        return {
+          status: 200,
+          data: {
+            items: structuredClone(items),
+            cursor,
+            total: matches.length,
+          },
+        };
+      }
+      if (pathname.startsWith("/records/")) {
+        const entity = records.get(pathname.slice("/records/".length));
+        return entity
+          ? { status: 200, data: structuredClone(entity.record) }
+          : missing;
+      }
+      const rows = routes.get(pathname);
+      return rows ? { status: 200, data: structuredClone(rows) } : missing;
+    },
+  };
+}

@@ -14,7 +14,7 @@ Call `validateConfiguration` from `@unravel/engine` with parsed JSON. It returns
 
 The engine compiles the bundled draft 2020-12 schema with Ajv on first use and reuses the validator. It leaves the input unchanged and never fetches a document’s `$schema` URL. Only the chosen authentication and pagination variants contribute field errors.
 
-The [banking preview](../../apps/web/src/demo/preview.json) validates its bundled settings before generating synthetic data. Its search runs locally. The API and request declarations illustrate the required structure and are never dispatched. See example errors in [dark](../images/configuration-dark.png) and [light](../images/configuration-light.png) mode.
+The [banking preview](../../apps/web/src/demo/preview.json) validates its bundled settings before generating synthetic data. The preview registers the local `mock` connector for the demo API. Its configured actions and detail requests resolve against synthetic data. The reserved bank.invalid URL is only used to construct requests in memory. See example errors in [dark](../images/configuration-dark.png) and [light](../images/configuration-light.png) mode.
 
 ### References and template scopes
 

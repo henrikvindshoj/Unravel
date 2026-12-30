@@ -8,6 +8,7 @@ import {
   type Point,
 } from "@unravel/engine";
 import { createBankingFixture } from "./banking";
+import { bankingRoutes, bankingConnector } from "./mock";
 import configuration from "./preview.json";
 export { configuration };
 export const cards = configuration.entities;
@@ -57,6 +58,7 @@ const layouts: Record<string, [string, number, number][]> = {
 };
 
 export function bankingPreview() {
+  const { routes, rows } = bankingRoutes();
   const data = createBankingFixture();
   const records = new Map<string, Entity>();
   function add(
@@ -67,7 +69,13 @@ export function bankingPreview() {
   }
   const links: Relationship[] = [];
   // The fixture uses globally distinct IDs. Only the engine resolves typed aliases.
-  function project(source: Entity, map: ResultMapping, row: unknown) {
+  function project(
+    source: Entity,
+    action: { endpoint: string; map: ResultMapping },
+    row: unknown,
+  ) {
+    rows(source.key.id, action).push(row);
+    const { map } = action;
     const mapped = normalizeResults(configuration, map, [row], source.key);
     for (const entity of mapped.entities) records.set(entity.key.id, entity);
     links.push(...mapped.relationships);
@@ -85,7 +93,7 @@ export function bankingPreview() {
     });
   for (const row of data.customers) {
     add("customer", row);
-    project(records.get(row.id)!, cards.customer.actions.connections.map, {
+    project(records.get(row.id)!, cards.customer.actions.connections, {
       device: records.get(row.deviceId)!.record,
       address: records.get(row.addressId)!.record,
     });
@@ -94,7 +102,7 @@ export function bankingPreview() {
     add("company", row);
     project(
       records.get(row.id)!,
-      cards.company.actions.address.map,
+      cards.company.actions.address,
       records.get(row.addressId)!.record,
     );
   }
@@ -120,7 +128,7 @@ export function bankingPreview() {
     };
     for (const id of row.ownerIds) {
       const owner = records.get(id)!;
-      project(owner, partyActions(owner).accounts.map, account);
+      project(owner, partyActions(owner).accounts, account);
     }
   }
   const alice = records.get("U122")!,
@@ -138,8 +146,10 @@ export function bankingPreview() {
         ? cards.payment.actions.customer
         : cards.payment.actions.company;
     const row = { payment, receiver: receiver.record };
-    project(sender, partyActions(sender).payments.map, row);
-    project(records.get(payment.id)!, incoming.map, row);
+    if (sender.key.type === "customer" && receiver.key.type === "customer")
+      rows(sender.key.id, cards.customer.actions.transfers).push(row);
+    project(sender, partyActions(sender).payments, row);
+    project(records.get(payment.id)!, incoming, row);
 
     // Reuse the same result as a direct payment, without adding a payment card.
     if (
@@ -206,12 +216,18 @@ export function bankingPreview() {
     entities: [...hub.keys()].map((id) => records.get(id)!),
     links: links.filter((l) => hub.has(l.from.id) && hub.has(l.to.id)),
   });
+  for (const { key } of records.values()) {
+    const config = cards[key.type as keyof typeof cards];
+    if ("actions" in config)
+      for (const action of Object.values(config.actions)) rows(key.id, action);
+  }
   const results = Array.from(records.values(), (entity) => {
     const card = describeCard(
       entity,
       cards[entity.key.type as keyof typeof cards],
     );
     return {
+      id: entity.key.id,
       card,
       text: [
         card.label,
@@ -223,5 +239,10 @@ export function bankingPreview() {
         .toLowerCase(),
     };
   });
-  return { views, results };
+  return {
+    views,
+    results,
+    connector: (simulate?: Parameters<typeof bankingConnector>[3]) =>
+      bankingConnector(records, results, routes, simulate),
+  };
 }

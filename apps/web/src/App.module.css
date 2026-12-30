@@ -603,3 +603,29 @@
 .problem a {
   color: var(--accent);
 }
+
+.actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.details button.expand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  float: none;
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.expand span {
+  color: var(--accent);
+}
+.details button.expand:disabled {
+  color: var(--muted);
+  cursor: default;
+  background: transparent;
+}
