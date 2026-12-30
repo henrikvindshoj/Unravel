@@ -22,6 +22,15 @@ test("explore the four banking patterns with the network disconnected", async ({
       .getByRole("complementary")
       .getByRole("button", { name: new RegExp("^" + label) });
     await button.click();
+    if (label === "Outgoing payments") {
+      const more = page.getByRole("button", {
+        name: /^Load more · Outgoing payments/,
+      });
+      await expect(
+        more.or(button.and(page.locator(":disabled"))),
+      ).toBeVisible();
+      if (await more.isVisible()) await more.click();
+    }
     await expect(button).toBeDisabled();
     if (count !== undefined) await expect(button).toContainText(String(count));
   }
@@ -38,6 +47,8 @@ test("explore the four banking patterns with the network disconnected", async ({
   await inspect("U101");
   await expand("Outgoing payments", 17);
   await counts("22 entities · 21 connections");
+  await button("Undo").click();
+  await counts("15 entities · 14 connections");
   await button("Undo").click();
   await counts("5 entities · 4 connections");
   await button("Payment cycle").click();

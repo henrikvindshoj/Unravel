@@ -79,6 +79,16 @@ export async function addSearchResults(
   results: readonly SearchResult[],
   signal: AbortSignal,
 ) {
+  const commit = await prepareResults(engine, config, results, signal);
+  return commit();
+}
+
+export async function prepareResults(
+  engine: Unravel,
+  config: Configuration,
+  results: readonly SearchResult[],
+  signal: AbortSignal,
+) {
   const entities = new Map<string, Entity>();
   const links = new Map<string, Relationship>();
   for (const result of results) {
@@ -105,14 +115,17 @@ export async function addSearchResults(
       }
     }),
   );
-  signal.throwIfAborted();
-  const edits: GraphEdit[] = [];
-  for (const entity of additions)
-    if (!engine.graph.getEntity(entity.key))
-      edits.push({ operation: "upsertEntity", entity });
-  for (const relationship of links.values())
-    if (!engine.graph.getRelationship(relationship))
-      edits.push({ operation: "upsertRelationship", relationship });
-  if (edits.length) engine.graph.batch(edits);
-  return edits.length;
+  // Check identity at commit time, including results from other concurrent actions.
+  return () => {
+    signal.throwIfAborted();
+    const edits: GraphEdit[] = [];
+    for (const entity of additions)
+      if (!engine.graph.getEntity(entity.key))
+        edits.push({ operation: "upsertEntity", entity });
+    for (const relationship of links.values())
+      if (!engine.graph.getRelationship(relationship))
+        edits.push({ operation: "upsertRelationship", relationship });
+    if (edits.length) engine.graph.batch(edits);
+    return edits.length;
+  };
 }

@@ -37,10 +37,10 @@ test.describe("Banking context menu", () => {
     await expect(item("Outgoing payments")).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toHaveText(
-      "24 entities · 23 connections",
+      "17 entities · 16 connections",
     );
     await expect(page.getByRole("complementary")).toContainText(
-      "Outgoing payments17",
+      "Load more · Outgoing payments10 of 17",
     );
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText(

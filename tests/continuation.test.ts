@@ -236,3 +236,30 @@ it("detects the initial cursor in a resumed request without requiring a limit pa
     baseUrl + "/records?sort=id&cursor=opaque%2F%2B",
   );
 });
+
+for (const pagination of [cursor, next]) {
+  it(
+    pagination.type + " restores the request and its visited tokens after undo",
+    async () => {
+      const { registry, fetch } = setup();
+      const batch = createResultBatch(registry, "rest", {
+        ...input,
+        pagination,
+      });
+      fetch
+        .mockResolvedValueOnce(result("?page=2"))
+        .mockResolvedValueOnce(result("?page=3", [2]))
+        .mockResolvedValueOnce(result("?page=3", [2]))
+        .mockResolvedValueOnce(result("?page=2", [3]));
+      await batch.loadMore();
+      const undo = batch.checkpoint();
+      const second = await batch.loadMore();
+      undo();
+      expect(await batch.loadMore()).toEqual(second);
+      expect(String(fetch.mock.calls[2]![0])).toBe(
+        String(fetch.mock.calls[1]![0]),
+      );
+      await expect(batch.loadMore()).rejects.toThrow(/Repeated/);
+    },
+  );
+}

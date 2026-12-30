@@ -6,6 +6,7 @@ import {
 import { normalizeResults } from "./configuration/mapping.js";
 import type { Configuration } from "./configuration/references.js";
 import { RequestFailure } from "./connectors/recovery.js";
+import { ExpansionSessions } from "./connectors/expansion.js";
 import type { Entity, GraphKey } from "./core/graph.js";
 export { RequestFailure } from "./connectors/recovery.js";
 export {
@@ -88,6 +89,10 @@ export interface MountOptions {
 export class Unravel {
   readonly #graph: GraphSession;
   readonly connectors = new ConnectorRegistry();
+  readonly #expansions = new ExpansionSessions();
+  expansion(config: Configuration, parent: GraphKey, name: string) {
+    return this.#expansions.get(this, this.#graph, config, parent, name);
+  }
 
   readonly #workspace = new AbortController();
 
@@ -162,7 +167,12 @@ export class Unravel {
   }
   get graph(): Omit<
     GraphSession,
-    "dispose" | "on" | "entityLifetime" | "commitLayout" | "placement"
+    | "historyToken"
+    | "dispose"
+    | "on"
+    | "entityLifetime"
+    | "commitLayout"
+    | "placement"
   > {
     return this.#graph;
   }
@@ -187,8 +197,10 @@ export class Unravel {
     navigation,
     history,
   }: MountOptions) {
-    this.#graph = new GraphSession(history, () =>
-      this.#renderer?.captureLayout(),
+    this.#graph = new GraphSession(
+      history,
+      () => this.#renderer?.captureLayout(),
+      (token, direction) => this.#expansions.replay(token, direction),
     );
     this.#display = display;
     this.#navigation = navigation;

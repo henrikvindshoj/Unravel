@@ -37,9 +37,9 @@ export function nextLinks(
   const base = apiBase(baseUrl);
   const prefix = base.pathname.replace(/\/$/, "") + "/";
   let current = requestUrl(base, initial);
-  const seen = new Set([identity(current)]);
+  let seen = new Set([identity(current)]);
 
-  return (link: string): ConnectorRequest => {
+  function follow(link: string): ConnectorRequest {
     // Reject traversal before URL resolution can discard dot segments.
     if (
       /[\s#\\{}]/.test(link) ||
@@ -73,5 +73,15 @@ export function nextLinks(
     seen.add(key);
     current = target;
     return request;
-  };
+  }
+  return Object.assign(follow, {
+    checkpoint() {
+      const base = current,
+        visited = new Set(seen);
+      return () => {
+        current = base;
+        seen = new Set(visited);
+      };
+    },
+  });
 }

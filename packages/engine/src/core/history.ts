@@ -32,6 +32,10 @@ export class CommandHistory<T> {
     this.#depth = depth;
     this.#maxBytes = maxBytes;
   }
+  // Opaque identity for transient UI state. Entries become collectible on eviction.
+  get token(): object | undefined {
+    return this.#entries[this.#cursor - 1];
+  }
   get state() {
     return {
       canUndo: this.#cursor > 0,

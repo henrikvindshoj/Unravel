@@ -810,13 +810,14 @@ function RecordInspector({
         "actions" in config && (
           <div className={css.actions}>
             <small>Explore connections</small>
-            {Object.values(config.actions).map((action) => (
+            {Object.entries(config.actions).map(([name, action]) => (
               <Expansion
                 config={demoConfig}
-                key={action.endpoint}
+                key={JSON.stringify([card.key.type, card.key.id, name])}
+                name={name}
                 graph={graph}
                 source={card.key}
-                action={action}
+                label={action.label}
               />
             ))}
           </div>

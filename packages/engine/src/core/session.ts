@@ -69,6 +69,10 @@ export class GraphSession {
   constructor(
     options?: HistoryOptions,
     private readonly captureLayout?: () => Placement[] | undefined,
+    private readonly onReplay?: (
+      token: object,
+      direction: "undo" | "redo",
+    ) => void,
   ) {
     this.#history = new CommandHistory(options);
   }
@@ -249,8 +253,12 @@ export class GraphSession {
     this.#place(command.after, false, this.#history.push(command));
   }
 
+  get historyToken() {
+    return this.#history.token;
+  }
   #step(direction: "undo" | "redo") {
     this.#active();
+    const previous = this.#history.token;
     const command = this.#history.step(direction);
     if (!command) return false;
     if (!("changes" in command)) {
@@ -263,6 +271,10 @@ export class GraphSession {
     const changes =
       direction === "undo" ? reverse(command.changes) : command.changes;
     replay(this.#store, changes);
+    this.onReplay?.(
+      (direction === "undo" ? previous : this.#history.token)!,
+      direction,
+    );
     this.#publish(
       changes,
       false,

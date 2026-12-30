@@ -78,7 +78,7 @@ export function createResultBatch(
     throw new TypeError("Missing continuation path.");
   const baseUrl = path ? registry.apiBaseUrl(connector, base.api) : undefined;
   const follow = mode === "next" ? nextLinks(baseUrl, base) : undefined;
-  const seen = new Set(
+  let seen = new Set(
     mode === "cursor" && parameter
       ? initialCursors(baseUrl, base, parameter)
       : [],
@@ -171,7 +171,7 @@ export function createResultBatch(
         if (mode === "local") {
           count = rows.length;
           local = rows;
-          rows = local.slice(0, size);
+          rows = local.slice(loaded, loaded + size);
         }
       }
       loaded += rows.length;
@@ -193,6 +193,20 @@ export function createResultBatch(
     }
   }
   return {
+    // Only continuation metadata is retained. A completed local batch drops
+    // its overflow and can re-read the source at the restored offset.
+    checkpoint() {
+      const state = { next, cursor, position, loaded, done, total };
+      const visited = new Set(seen);
+      const rewind = follow?.checkpoint();
+      return () => {
+        pending?.abort();
+        ({ next, cursor, position, loaded, done, total } = state);
+        seen = new Set(visited);
+        rewind?.();
+        if (done || !loaded) local = undefined;
+      };
+    },
     loadMore,
     cancel: () => pending?.abort(),
     get pending() {

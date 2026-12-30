@@ -107,3 +107,7 @@ curl -q -i 'https://api.github.com/repos/microsoft/vscode/issues?page=1&per_page
 Look for numeric `id` and `number`, a title, and nested `user.id` and `user.login` on a populated row. Record only whether the shapes match. Keep live data out of fixtures and logs.
 
 Unauthenticated [search](https://docs.github.com/en/rest/search/search#rate-limit) allows up to 10 requests per minute. The [core limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is 60 requests per hour per IP. Inspect each response's `x-ratelimit-resource` and `x-ratelimit-remaining`. Stop on 403 or 429. Respect `retry-after` in seconds or wait until `x-ratelimit-reset` (Unix seconds) when the quota is exhausted. Do not retry automatically.
+
+## Expansion pages
+
+Run `pnpm test:browser tests/browser/expansion.spec.ts` against the built app. In Shared device, open U101’s payments from the card menu. Follow P401 to U102, then return to U101 in search. Compare the first ten rows in [dark](images/expansion-dark.png) and [light](images/expansion-light.png) themes. Load the remaining seven payments and verify that undo removes just those seven. Redo restores 25 entities and 24 connections.

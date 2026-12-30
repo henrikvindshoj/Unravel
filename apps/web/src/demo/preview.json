@@ -50,6 +50,7 @@
           "api": "demo",
           "endpoint": "/customers/{{id}}/payments",
           "label": "Outgoing payments",
+          "pagination": { "type": "local", "size": 10 },
           "map": {
             "entities": {
               "payment": {
