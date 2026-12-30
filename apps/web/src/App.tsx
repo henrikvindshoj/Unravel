@@ -1,18 +1,26 @@
 import { Banking } from "./Banking";
-import { useEffect, useRef, useState } from "react";
+import { ApiAccess } from "./ApiAccess";
+import { useMemo, useEffect, useRef, useState } from "react";
 
 import {
   ConfigurationDialog,
   ConfigurationSummary,
 } from "./ConfigurationDialog";
 import ui from "./Configuration.module.css";
-import { Unravel, type Theme, type Configuration } from "@unravel/engine";
+import {
+  Unravel,
+  SessionCredentials,
+  createRestConnector,
+  type Theme,
+  type Configuration,
+} from "@unravel/engine";
 import css from "./App.module.css";
 import art from "./thread.svg";
 import prototype from "../../../prototypes/unravel-v1.html?url";
 
 export function App({ banking = false }: { banking?: boolean }) {
   const [active, setActive] = useState<Configuration>();
+  const credentials = useMemo(() => new SessionCredentials(), [active]);
   const showDemo = banking && !active;
   const [loading, setLoading] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -32,13 +40,19 @@ export function App({ banking = false }: { banking?: boolean }) {
           }
         : {}),
     });
+    if (active)
+      instance.registerConnector(
+        "rest",
+        createRestConnector(active.apis, credentials.provide),
+      );
     graph.current = instance;
     void instance.initialize();
     return () => {
       graph.current = null;
+      credentials.clear();
       instance.dispose();
     };
-  }, [active, showDemo]);
+  }, [active, showDemo, credentials]);
   useEffect(() => graph.current?.setTheme(theme), [theme, active]);
   if (showDemo)
     return (
@@ -63,6 +77,7 @@ export function App({ banking = false }: { banking?: boolean }) {
         <section className={ui.active}>
           <h2>Configuration loaded</h2>
           <ConfigurationSummary config={active} />
+          <ApiAccess config={active} credentials={credentials} />
           <p>
             This workspace is empty. Live API search is not available yet.
             Reloading the page clears this configuration.

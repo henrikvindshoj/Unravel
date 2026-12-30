@@ -137,7 +137,29 @@ const result = await engine.connectors.execute(
 
 For entity actions pass the source record as `variables`. Additional `parameters` set named query fields after substitution. Use `buildRestRequest(configuration.apis, request)` to inspect the resolved `{ url, init }` without sending anything. The banking preview uses this builder to parse its local search term.
 
-The connector accepts only public REST APIs with authentication type `none`. It omits credentials and referrers, refuses redirects and limits decoded responses to 16 MiB. Check the HTTP status before mapping. HTTP errors return null data. Network failures, invalid JSON and unsafe properties reject the promise.
+The connector skips credential lookup for public APIs. It omits cookies and referrers, refuses redirects and limits decoded responses to 16 MiB. Check the HTTP status before mapping. HTTP errors return null data. Network failures, invalid JSON and unsafe properties reject the promise.
+
+## Runtime credentials
+
+Pass a `CredentialProvider` as the second argument to `createRestConnector`. The connector resolves the destination from the validated API snapshot and calls the provider immediately before each protected request. The provider receives a frozen scope and an abort signal. Return a raw token or key, synchronously or asynchronously. Return `undefined` to decline. The connector adds the bearer prefix when needed. It never follows redirects or caches provider results.
+
+```ts
+import { createRestConnector, getCredentialScope, SessionCredentials } from "@unravel/engine";
+
+const session = new SessionCredentials();
+const scope = getCredentialScope(configuration.apis, "bank");
+if (scope) {
+  // Host UI shows the API, origin and header to the user before accepting input.
+  const value = await askForCredential(scope);
+  if (value !== undefined) session.set(scope, value);
+}
+engine.registerConnector("rest", createRestConnector(configuration.apis, session.provide));
+// On workspace teardown
+engine.dispose();
+session.clear();
+```
+
+A session matches the API name, canonical HTTPS origin including non-default port, auth type, header and lookup name. A custom provider must verify the entire scope against its own trusted destinations before releasing a value. Never use a configuration-supplied lookup name alone. Keep each session private to its workspace. Use `session.remove(scope)` to forget one value. A host owns its provider and must clear any stored values on teardown.
 
 ## Planned integration API
 

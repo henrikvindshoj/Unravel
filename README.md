@@ -40,6 +40,8 @@ Choose **Load configuration** on the home screen or in the **Unravel** menu of t
 
 Review the names and version. **Open workspace** starts a new empty graph. **Replace workspace** clears the current graph and history after confirmation. Cancel or press Escape to keep the current workspace. Invalid documents and failed downloads leave it intact.
 
+To try API access, open [banking-access.json](configurations/banking-access.json) in a fresh workspace. Use fictitious values only. Choose **Set token** or **Set key**, check the API and destination, then choose **Use for session**. No request is sent. **Forget** clears one value. Replacing the workspace or reloading clears both.
+
 The configuration stays in memory until you reload or leave the page. Loading the banking configuration starts empty. Choose **Open banking preview** on the home screen for the six offline scenarios. Live API search is planned for a later milestone.
 
 ## Archived prototype

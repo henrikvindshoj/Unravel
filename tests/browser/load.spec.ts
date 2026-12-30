@@ -121,3 +121,56 @@ test("cancel a pending URL and open a different configuration from home", async 
   await expect(page.getByRole("heading", { name: bank.name })).toBeVisible();
   await expect(page.getByText(github.name)).toHaveCount(0);
 });
+
+test("protected APIs require explicit, origin-specific session entry and clear on replacement", async ({
+  page,
+}) => {
+  const upload = () =>
+    page
+      .locator('input[type="file"]')
+      .setInputFiles("configurations/banking-access.json");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/?banking");
+  await button("Unravel workspace menu").click();
+  await page.getByRole("menuitem", { name: "Load configuration" }).click();
+  await upload();
+  await button("Replace workspace").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button("Set token for bank").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("https://bank.example.test:8443");
+  await expect(dialog).toContainText("Authorization");
+  const field = page.getByLabel("Bearer token");
+  await expect(field).toHaveAttribute("type", "password");
+  const value = "fictional-session-value";
+  await field.fill(value);
+  await page.keyboard.press("Escape");
+  await button("Set token for bank").click();
+  await expect(field).toHaveValue("");
+  await field.fill(value);
+  await button("Use for session").click();
+  await expect(button("Forget bank")).toBeVisible();
+  await button("Set key for partner").click();
+  await expect(dialog).toContainText("https://partner.example.test");
+  await expect(dialog).toContainText("X-Partner-Key");
+  await page.getByLabel("API key").fill(value);
+  await button("Use for session").click();
+  await button("Forget bank").click();
+  await expect(button("Set token for bank")).toBeVisible();
+  await expect(button("Forget partner")).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify([
+        localStorage,
+        sessionStorage,
+        document.body.innerHTML,
+        location.href,
+      ]),
+    ),
+  ).not.toContain(value);
+  await button("Load configuration").click();
+  await upload();
+  await button("Replace workspace").click();
+  await expect(button("Set key for partner")).toBeVisible();
+});
