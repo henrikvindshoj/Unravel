@@ -21,6 +21,10 @@ Use system sans at 14 px, labels at 12 px and semibold titles at 15 px. Use syst
 
 Top left opens workspace actions. Centre global search above the canvas. Top right holds undo, redo, physics and settings. Bottom left shows live counts. Bottom right holds zoom, reset and fit. Avoid permanent sidebars. Keep menus within screen bounds and restore focus on dismissal. Allow ordinary browser focus indicators.
 
+Keep counts and camera controls visible from 1024 px. Use two rows of scenarios below 1200 px and compact spacing up to 1359 px. Use a three-pixel focus outline, inset where a panel clips its children. The workspace menu supports arrow keys, Home, End and Escape.
+
+[Dark theme at 1024 px](images/controls-dark.png) · [Light theme at 1440 px](images/controls-light.png)
+
 ## Graph
 
 ![Shared device](images/expanded.png)

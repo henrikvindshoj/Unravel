@@ -117,6 +117,9 @@ export class Unravel {
   unpinSelected() {
     this.#mounted.unpinSelected();
   }
+  setReducedMotion(reduce: boolean) {
+    this.#mounted.setReducedMotion(reduce);
+  }
   get physicsPaused() {
     return this.#mounted.physicsPaused;
   }

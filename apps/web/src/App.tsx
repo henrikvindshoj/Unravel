@@ -42,7 +42,9 @@ export function App() {
         <a href={prototype}>Archived interactive prototype</a>
         <a href="./vanilla.html">Plain TypeScript example</a>
       </section>
-      <footer className={css.status}>0 entities · 0 connections</footer>
+      <footer className={css.status} role="status">
+        0 entities · 0 connections
+      </footer>
     </main>
   );
 }

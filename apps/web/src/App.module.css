@@ -56,6 +56,8 @@
 }
 .status {
   bottom: 18px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 26px #0001;
 }
 .welcome {
   position: relative;
@@ -93,15 +95,66 @@
   color: #092e29;
   border-radius: 10px;
 }
-.brand {
-  color: var(--fg);
-  font-weight: 700;
-  text-decoration: none;
+.workspace {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  z-index: 3;
 }
-.brand span {
+.workspace span {
   color: var(--muted);
   font: 14px system-ui;
-  margin-left: 12px;
+}
+.workspace .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 16px system-ui;
+  padding: 7px 12px;
+  color: var(--fg);
+}
+.brand svg:first-child {
+  color: var(--accent);
+}
+.brand svg:last-child {
+  color: var(--muted);
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: 210px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px #0003;
+}
+.menu button,
+.menu a {
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  font: 14px system-ui;
+  text-decoration: none;
+  border-radius: 9px;
+  text-align: left;
+  padding: 10px 12px;
+}
+.menu :is(a, button):hover,
+.menu :focus-visible {
+  background: var(--border);
+}
+.find > svg {
+  z-index: 2;
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
 }
 .find,
 .scenarios {
@@ -126,7 +179,7 @@
 }
 .find input {
   width: 100%;
-  padding: 12px 18px;
+  padding: 12px 14px 12px 42px;
 }
 .find input::placeholder {
   color: var(--muted);
@@ -147,7 +200,7 @@
   color: var(--fg);
 }
 .scenarios {
-  bottom: 15px;
+  bottom: 18px;
   display: flex;
   padding: 5px;
   white-space: nowrap;
@@ -215,8 +268,7 @@
   text-align: right;
 }
 @media (max-width: 1250px) {
-  .status,
-  .brand span {
+  .workspace span {
     display: none;
   }
 }
@@ -271,7 +323,7 @@
 .camera {
   position: absolute;
   right: 20px;
-  bottom: 15px;
+  bottom: 18px;
   display: flex;
   align-items: center;
   padding: 5px;
@@ -308,16 +360,25 @@
   opacity: 0.35;
   cursor: default;
 }
-@media (max-width: 1250px) {
-  .scenarios {
-    left: 20px;
-    transform: none;
+@media (min-width: 1200px) and (max-width: 1359px) {
+  .scenarios button {
+    padding-inline: 9px;
+    font-size: 13px;
   }
 }
-@media (max-width: 1050px) {
+@media (max-width: 1199px) {
   .scenarios {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 1023px) {
+  .status {
+    display: none;
+  }
+  .scenarios {
+    left: 20px;
+    transform: none;
   }
 }
 @media (max-width: 695px) {
@@ -419,7 +480,7 @@
     position: relative;
     left: auto;
     transform: none;
-    width: min(36vw, 410px);
+    width: min(33vw, 410px);
   }
 }
 @media (max-width: 850px) {
@@ -455,5 +516,59 @@
   }
   .header .brand {
     font-size: 14px;
+    padding: 6px;
+    gap: 3px;
+  }
+}
+
+.shell :is(a, button, input):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  position: relative;
+  z-index: 1;
+}
+.shell :is(.menu, .selection, .history, .results) :focus-visible {
+  outline-offset: -4px;
+}
+.shell .canvas:focus {
+  outline: none;
+}
+.find input::placeholder {
+  opacity: 1;
+}
+.shell[data-theme="light"] {
+  color-scheme: light;
+}
+.shell[data-theme="dark"] {
+  color-scheme: dark;
+}
+.shell .results button:focus-visible {
+  background: var(--border);
+}
+.results {
+  scroll-padding: 8px;
+}
+.selection button {
+  border-radius: 8px;
+}
+.scenarios button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--fg);
+}
+.controls,
+.scenarios,
+.camera,
+.status,
+.workspace .brand,
+.selection,
+.find input {
+  box-shadow: 0 4px 14px #0000000d;
+}
+@media (max-width: 600px) {
+  .workspace .brand {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .brand svg {
+    display: none;
   }
 }
