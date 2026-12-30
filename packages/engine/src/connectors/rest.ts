@@ -92,13 +92,9 @@ function json(input: unknown, variables: unknown, depth = 0): unknown {
   return array ? Object.values(output) : output;
 }
 
-/** Resolve one configured action without dispatching it. */
-export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
-  const api = Object.hasOwn(apis, request.api) ? apis[request.api] : undefined;
-  if (!api) throw new TypeError("Unknown API.");
-  const base = apiBase(api.baseUrl);
+export function requestUrl(base: URL, request: ConnectorRequest) {
   const prefix = base.pathname.replace(/\/$/, "") + "/";
-  const { endpoint, method = "GET", variables = {} } = request;
+  const { endpoint, variables = {} } = request;
   if (
     !/^\/[^/]/.test(endpoint) ||
     /[#\\]/.test(endpoint) ||
@@ -115,6 +111,16 @@ export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
   for (const [key, param] of Object.entries(request.parameters ?? {}))
     url.searchParams.set(key, param);
 
+  return url;
+}
+
+/** Resolve one configured action without dispatching it. */
+export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
+  const api = Object.hasOwn(apis, request.api) ? apis[request.api] : undefined;
+  if (!api) throw new TypeError("Unknown API.");
+  const base = apiBase(api.baseUrl);
+  const url = requestUrl(base, request);
+  const method = request.method ?? "GET";
   if (method !== "GET" && method !== "POST")
     throw new TypeError("Unsupported request method.");
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -131,7 +137,7 @@ export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
     if (method !== "POST")
       throw new TypeError("GET cannot have a request body.");
     headers["Content-Type"] = "application/json";
-    init.body = JSON.stringify(json(request.body, variables));
+    init.body = JSON.stringify(json(request.body, request.variables ?? {}));
     if (new TextEncoder().encode(init.body).length > 1024 * 1024)
       throw new RangeError("Request body exceeds 1 MiB.");
   }
@@ -158,6 +164,10 @@ export function createRestConnector(
 ): Connector {
   const scope = structuredClone(apis);
   return {
+    apiBaseUrl(api) {
+      if (!Object.hasOwn(scope, api)) throw new TypeError("Unknown API.");
+      return scope[api]!.baseUrl;
+    },
     async execute(request, signal) {
       signal.throwIfAborted();
       const name = request.api;

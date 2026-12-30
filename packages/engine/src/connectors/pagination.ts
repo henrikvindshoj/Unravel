@@ -1,3 +1,4 @@
+import { continuation, initialCursors, nextLinks } from "./continuation.js";
 import { resolvePath } from "../configuration/path.js";
 import type { Configuration } from "../configuration/references.js";
 import type { ConnectorRegistry, ConnectorRequest } from "./registry.js";
@@ -32,7 +33,7 @@ export function createResultBatch(
   const { pagination, resultsPath, totalPath, ...base } =
     structuredClone(request);
   const mode = pagination?.type ?? "local";
-  if (mode !== "local" && mode !== "offset" && mode !== "page")
+  if (!["local", "offset", "page", "cursor", "next"].includes(mode))
     throw new TypeError("Unsupported pagination mode.");
   const size = pagination?.size ?? 20;
   const start = pagination?.start ?? (mode === "page" ? 1 : 0);
@@ -44,11 +45,43 @@ export function createResultBatch(
     start < 0
   )
     throw new RangeError("Invalid pagination size or start.");
+  const numbered = mode === "page" || mode === "offset";
   if (
-    mode !== "local" &&
-    (!parameter?.trim() || !limit?.trim() || parameter === limit)
+    (numbered || mode === "cursor") &&
+    (!parameter?.trim() ||
+      ((numbered || limit !== undefined) &&
+        (!limit?.trim() || parameter === limit)))
   )
     throw new TypeError("Expected distinct pagination parameters.");
+
+  const path =
+    mode === "cursor"
+      ? pagination?.cursorPath
+      : mode === "next"
+        ? pagination?.nextPath
+        : undefined;
+  if ((mode === "cursor" || mode === "next") && !path)
+    throw new TypeError("Missing continuation path.");
+  const baseUrl = path ? registry.apiBaseUrl(connector, base.api) : undefined;
+  const follow = mode === "next" ? nextLinks(baseUrl, base) : undefined;
+  const seen = new Set(
+    mode === "cursor" && parameter
+      ? initialCursors(baseUrl, base, parameter)
+      : [],
+  );
+  let next: ConnectorRequest | undefined;
+  let cursor: string | undefined;
+
+  function pageRequest(): ConnectorRequest {
+    if (path && registry.apiBaseUrl(connector, base.api) !== baseUrl)
+      throw new Error("Pagination destination changed.");
+    if (!numbered && mode !== "cursor") return next ?? base;
+    const parameters = { ...base.parameters };
+    if (limit) parameters[limit] = String(size);
+    if (numbered) parameters[parameter!] = String(position);
+    else if (cursor !== undefined) parameters[parameter!] = cursor;
+    return { ...base, parameters };
+  }
 
   let position = start,
     loaded = 0,
@@ -72,20 +105,9 @@ export function createResultBatch(
       if (local) {
         rows = local.slice(loaded, loaded + size);
       } else {
-        const input =
-          mode === "local"
-            ? base
-            : {
-                ...base,
-                parameters: {
-                  ...base.parameters,
-                  [parameter!]: String(position),
-                  [limit!]: String(size),
-                },
-              };
         const { status, data } = await registry.execute(
           connector,
-          input,
+          pageRequest(),
           signal,
         );
         signal?.throwIfAborted();
@@ -105,6 +127,17 @@ export function createResultBatch(
             throw new TypeError("Expected a non-negative integer total.");
           count = reported;
         }
+        if (path) {
+          const token = continuation(data, path);
+          if (follow) next = token === undefined ? undefined : follow(token);
+          else {
+            if (token !== undefined) {
+              if (seen.has(token)) throw new Error("Repeated cursor.");
+              seen.add(token);
+            }
+            cursor = token;
+          }
+        }
         if (mode === "local") {
           count = rows.length;
           local = rows;
@@ -117,10 +150,11 @@ export function createResultBatch(
       const consumed = mode === "offset" ? position : loaded;
       const short =
         rows.length < size && !(mode === "offset" && total !== undefined);
-      done =
-        rows.length === 0 ||
-        short ||
-        (total !== undefined && consumed >= total);
+      done = path
+        ? next === undefined && cursor === undefined
+        : rows.length === 0 ||
+          short ||
+          (total !== undefined && consumed >= total);
       if (done) local = undefined;
       return { rows, loaded, total, hasMore: !done };
     } finally {
