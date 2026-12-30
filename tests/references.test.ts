@@ -183,3 +183,13 @@ it("checks static origins, action labels, endpoint variables and display templat
     "$.relationships.sent.label",
   ]);
 });
+
+it("reports a GET body before the request can be dispatched", () => {
+  const config = {
+    ...bank,
+    search: [{ ...bank.search[0], body: { q: "{{query}}" } }],
+  };
+  expect(validateConfiguration(config)).toEqual([
+    { path: "$.search[0].body", message: expect.stringContaining("POST") },
+  ]);
+});

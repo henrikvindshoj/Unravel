@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
+  buildRestRequest,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -167,8 +168,9 @@ function BankingGraph({ onReplace }: BankingProps) {
     };
     // This local index spans every card type in the preview.
     engine.registerConnector("mock", {
-      async execute({ parameters }) {
-        const query = parameters?.query ?? "";
+      async execute(request) {
+        const { url } = buildRestRequest(configuration.apis, request);
+        const query = url.searchParams.get("q") ?? "";
         const data = results
           .filter((row) => row.text.includes(query))
           .map((row) => row.card.key.id);
@@ -242,9 +244,9 @@ function BankingGraph({ onReplace }: BankingProps) {
         "mock",
         {
           api: "demo",
-          endpoint: "/records",
+          endpoint: "/records?q={{query}}",
           method: "GET",
-          parameters: { query: term },
+          variables: { query: term },
         },
         signal,
       )

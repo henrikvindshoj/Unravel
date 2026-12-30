@@ -1,7 +1,8 @@
 export interface ConnectorRequest {
   readonly api: string;
   readonly endpoint: string;
-  readonly method: "GET" | "POST";
+  readonly method?: "GET" | "POST";
+  readonly variables?: Readonly<Record<string, unknown>>;
   readonly parameters?: Readonly<Record<string, string>>;
   readonly body?: Readonly<Record<string, unknown>>;
 }
