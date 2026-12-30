@@ -2,7 +2,8 @@
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { resolveFields } from "@unravel/engine";
-import { Banking, DetailFields } from "./Banking";
+import { DetailFields } from "./Inspector";
+import { Banking } from "./Banking";
 import * as preview from "./demo/preview";
 
 vi.mock("./demo/preview", async (importOriginal) => ({

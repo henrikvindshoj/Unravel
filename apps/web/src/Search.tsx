@@ -8,6 +8,7 @@ import {
   type SearchResult,
   type Unravel,
   type CardDescription,
+  type Entity,
 } from "@unravel/engine";
 import css from "./App.module.css";
 
@@ -27,7 +28,7 @@ type Props = {
   input: RefObject<HTMLInputElement | null>;
   query: string;
   change: (value: string) => void;
-  inspect?: (card: CardDescription) => void;
+  inspect?: (card: CardDescription & { source: Entity }) => void;
 };
 function rowKey(row: SearchResult) {
   return JSON.stringify([
@@ -310,7 +311,7 @@ export function Search({
                     disabled={adding}
                     onClick={() => {
                       if (inspect) {
-                        inspect(card);
+                        inspect({ ...card, source: entity });
                         change("");
                       } else toggle(key, row);
                     }}

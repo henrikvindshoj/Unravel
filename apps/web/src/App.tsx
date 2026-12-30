@@ -1,3 +1,4 @@
+import { Inspector, type Inspection } from "./Inspector";
 import { EntityMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { WorkspaceReview } from "./WorkspaceReview";
@@ -33,6 +34,7 @@ export function App({ banking = false }: { banking?: boolean }) {
     canRedo: false,
     dirty: false,
   });
+  const [selected, inspect] = useState<Inspection>();
   const [active, setActive] = useState<Configuration>();
   const credentials = useMemo(() => new SessionCredentials(), [active]);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
@@ -57,6 +59,7 @@ export function App({ banking = false }: { banking?: boolean }) {
           setRejected((previous) => new Set(previous).add(scope.api));
       }),
     );
+    inspect(undefined);
     setRejected(new Set());
     graph.current = instance;
     const update = () => {
@@ -71,6 +74,14 @@ export function App({ banking = false }: { banking?: boolean }) {
     update();
     instance.on("historyChanged", () => {
       update();
+      inspect((current) => {
+        if (!current) return;
+        const present =
+          "from" in current
+            ? instance.graph.getRelationship(current)
+            : instance.graph.getEntity(current.key);
+        return present ? current : undefined;
+      });
       showSettings(false);
     });
     const warn = (e: BeforeUnloadEvent) => {
@@ -109,13 +120,42 @@ export function App({ banking = false }: { banking?: boolean }) {
             aria-label="Graph canvas"
             aria-keyshortcuts="Shift+F10"
             className={css.canvas}
+            onClick={(e) => {
+              if (e.shiftKey) return;
+              const point = {
+                x: e.nativeEvent.offsetX,
+                y: e.nativeEvent.offsetY,
+              };
+              const target =
+                graph.current?.cardAt(point) ??
+                graph.current?.relationshipAt(point);
+              if (target) {
+                change("");
+                showSettings(false);
+              }
+              inspect(target);
+            }}
           />
+          {selected && (
+            <Inspector
+              graph={graph}
+              config={active}
+              selected={selected}
+              close={() => inspect(undefined)}
+              dismiss={() => {
+                inspect(undefined);
+                container.current?.focus();
+              }}
+            />
+          )}
           <EntityMenu
             key={generation}
             graph={graph}
             host={container}
             config={active}
+            onInspect={inspect}
             onOpen={() => {
+              inspect(undefined);
               change("");
               showSettings(false);
             }}
@@ -238,6 +278,7 @@ export function App({ banking = false }: { banking?: boolean }) {
           onCancel={() => setLoading(false)}
           onApply={(config) => {
             change("");
+            inspect(undefined);
             bump((i) => i + 1);
             showSettings(true);
             setActive(config);
