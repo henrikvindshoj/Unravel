@@ -77,12 +77,14 @@ export class CanvasRenderer {
       this.#scene?.placements(this.source?.selection() ?? []) ?? [],
     );
   }
-  unpinSelected() {
-    const before = this.selectedCards().filter((card) => card.pinned);
+  setSelectedPinned(pinned: boolean) {
+    const before = this.selectedCards().filter(
+      (card) => card.pinned !== pinned,
+    );
     if (before.length)
       this.source?.commitLayout({
         before,
-        after: before.map((card) => ({ ...card, pinned: false })),
+        after: before.map((card) => ({ ...card, pinned })),
       });
   }
   #motionOverride: boolean | undefined;

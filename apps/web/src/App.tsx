@@ -1,3 +1,4 @@
+import { EntityMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { WorkspaceReview } from "./WorkspaceReview";
 import { Banking } from "./Banking";
@@ -46,6 +47,7 @@ export function App({ banking = false }: { banking?: boolean }) {
     if (!active || !container.current) return;
     const instance = new Unravel({
       container: container.current,
+      navigation: {},
       display: { cards: active.entities, relationships: active.relationships },
     });
     instance.registerConnector(
@@ -100,7 +102,25 @@ export function App({ banking = false }: { banking?: boolean }) {
   return (
     <main className={css.shell} data-theme={theme}>
       {active ? (
-        <div ref={container} className={css.canvas} />
+        <>
+          <div
+            ref={container}
+            tabIndex={0}
+            aria-label="Graph canvas"
+            aria-keyshortcuts="Shift+F10"
+            className={css.canvas}
+          />
+          <EntityMenu
+            key={generation}
+            graph={graph}
+            host={container}
+            config={active}
+            onOpen={() => {
+              change("");
+              showSettings(false);
+            }}
+          />
+        </>
       ) : (
         <div className={css.dots} aria-hidden="true" />
       )}

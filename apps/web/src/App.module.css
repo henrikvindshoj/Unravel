@@ -764,3 +764,72 @@
 .results .resultCount button {
   font-size: 13px;
 }
+.shell .canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.entityMenu {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  width: min(254px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 12px 42px #0004;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.menuHeading {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px 13px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 5px;
+}
+.menuHeading small {
+  color: var(--accent);
+  font-size: 12px;
+}
+.entityMenu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--fg);
+  font: 14px system-ui;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.entityMenu button[data-divider="true"] {
+  margin-top: 7px;
+  box-shadow: 0 -7px 0 -6px var(--border);
+}
+.entityMenu button[data-danger="true"] {
+  color: #ffa699;
+}
+.shell[data-theme="light"] .entityMenu button[data-danger="true"] {
+  color: #af3021;
+}
+.entityMenu button:hover,
+.entityMenu button:focus-visible {
+  background: var(--border);
+}
+.shell .entityMenu button:focus-visible {
+  outline-offset: -3px;
+  outline-width: 2px;
+}
+.entityMenu button span {
+  font-size: 19px;
+  color: var(--muted);
+  line-height: 1;
+}
