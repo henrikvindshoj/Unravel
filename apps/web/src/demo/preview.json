@@ -579,11 +579,120 @@
   "search": [
     {
       "api": "demo",
-      "endpoint": "/customers?q={{query}}",
+      "label": "Customer",
+      "endpoint": "/search/customer?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
       "map": {
         "entities": {
           "result": {
             "type": "customer"
+          }
+        }
+      }
+    },
+    {
+      "api": "demo",
+      "label": "Company",
+      "endpoint": "/search/company?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
+      "map": {
+        "entities": {
+          "result": {
+            "type": "company"
+          }
+        }
+      }
+    },
+    {
+      "api": "demo",
+      "label": "Address",
+      "endpoint": "/search/address?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
+      "map": {
+        "entities": {
+          "result": {
+            "type": "address"
+          }
+        }
+      }
+    },
+    {
+      "api": "demo",
+      "label": "Device",
+      "endpoint": "/search/device?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
+      "map": {
+        "entities": {
+          "result": {
+            "type": "device"
+          }
+        }
+      }
+    },
+    {
+      "api": "demo",
+      "label": "Account",
+      "endpoint": "/search/account?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
+      "map": {
+        "entities": {
+          "result": {
+            "type": "account"
+          }
+        }
+      }
+    },
+    {
+      "api": "demo",
+      "label": "Payment",
+      "endpoint": "/search/payment?q={{query}}",
+      "resultsPath": "items",
+      "totalPath": "total",
+      "pagination": {
+        "type": "cursor",
+        "parameter": "after",
+        "limit": "limit",
+        "cursorPath": "cursor"
+      },
+      "map": {
+        "entities": {
+          "result": {
+            "type": "payment"
           }
         }
       }

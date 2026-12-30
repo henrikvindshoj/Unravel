@@ -233,7 +233,7 @@
   width: min(36vw, 410px);
   z-index: 2;
 }
-.find input,
+.find input[type="search"],
 .results,
 .scenarios,
 .details {
@@ -244,11 +244,12 @@
   font: 14px system-ui;
   box-shadow: 0 6px 26px #0001;
 }
-.find input {
+.find input[type="search"] {
   width: 100%;
-  padding: 12px 14px 12px 42px;
+  padding: 12px 10px 12px 14px;
+  min-width: 0;
 }
-.find input::placeholder {
+.find input[type="search"]::placeholder {
   color: var(--muted);
 }
 .results {
@@ -601,7 +602,7 @@
 .shell .canvas:focus {
   outline: none;
 }
-.find input::placeholder {
+.find input[type="search"]::placeholder {
   opacity: 1;
 }
 .shell[data-theme="light"] {
@@ -649,7 +650,7 @@
 .status,
 .workspace .brand,
 .selection,
-.find input {
+.find input[type="search"] {
   box-shadow: 0 4px 14px #0000000d;
 }
 @media (max-width: 600px) {
@@ -705,4 +706,61 @@
   font-size: 14px;
   color: var(--accent);
   border: 1px solid var(--border);
+}
+
+.searchLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.searchLine select {
+  background: var(--panel);
+  color: var(--fg);
+  height: 44px;
+  font: 14px system-ui;
+  max-width: 36%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.searchLine select:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.record {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  gap: 4px;
+}
+.record input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.record button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.record small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.record:has(:checked) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  border-radius: 10px;
+}
+.results {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.results .resultCount button {
+  font-size: 13px;
 }

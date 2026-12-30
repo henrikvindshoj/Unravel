@@ -304,3 +304,8 @@ export {
   type Relationship,
   type RelationshipKey,
 } from "./core/graph.js";
+export {
+  searchSources,
+  addSearchResults,
+  type SearchResult,
+} from "./connectors/search.js";

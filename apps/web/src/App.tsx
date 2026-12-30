@@ -1,3 +1,4 @@
+import { Search } from "./Search";
 import { WorkspaceReview } from "./WorkspaceReview";
 import { Banking } from "./Banking";
 import { ApiAccess } from "./ApiAccess";
@@ -20,6 +21,17 @@ import art from "./thread.svg";
 import prototype from "../../../prototypes/unravel-v1.html?url";
 
 export function App({ banking = false }: { banking?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [query, change] = useState("");
+  const [generation, bump] = useState(0);
+  const [settings, showSettings] = useState(true);
+  const [state, sync] = useState({
+    entities: 0,
+    links: 0,
+    canUndo: false,
+    canRedo: false,
+    dirty: false,
+  });
   const [active, setActive] = useState<Configuration>();
   const credentials = useMemo(() => new SessionCredentials(), [active]);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
@@ -45,8 +57,30 @@ export function App({ banking = false }: { banking?: boolean }) {
     );
     setRejected(new Set());
     graph.current = instance;
+    const update = () => {
+      const snapshot = instance.graph.snapshot();
+      sync({
+        ...instance.graph.history,
+        dirty: instance.graph.dirty,
+        entities: snapshot.entities.length,
+        links: snapshot.relationships.length,
+      });
+    };
+    update();
+    instance.on("historyChanged", () => {
+      update();
+      showSettings(false);
+    });
+    const warn = (e: BeforeUnloadEvent) => {
+      if (instance.graph.dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", warn);
     void instance.initialize();
     return () => {
+      window.removeEventListener("beforeunload", warn);
       graph.current = null;
       credentials.clear();
       instance.dispose();
@@ -72,12 +106,48 @@ export function App({ banking = false }: { banking?: boolean }) {
       )}
       <header className={css.header}>
         <strong>Unravel</strong>
-        <button onClick={() => setTheme(dark ? "light" : "dark")}>
-          {dark ? "Light" : "Dark"} theme
-        </button>
+        {active && (
+          <Search
+            key={generation}
+            config={active}
+            query={query}
+            change={change}
+            input={input}
+            graph={graph}
+          />
+        )}
+        <div className={css.controls}>
+          {active && (
+            <>
+              <button
+                disabled={!state.canUndo}
+                onClick={() => graph.current?.undo()}
+              >
+                Undo
+              </button>
+              <button
+                disabled={!state.canRedo}
+                onClick={() => graph.current?.redo()}
+              >
+                Redo
+              </button>
+              <button
+                onClick={() => {
+                  change("");
+                  showSettings(!settings);
+                }}
+              >
+                Settings
+              </button>
+            </>
+          )}
+          <button onClick={() => setTheme(dark ? "light" : "dark")}>
+            {dark ? "Light" : "Dark"} theme
+          </button>
+        </div>
       </header>
       {active ? (
-        <section className={ui.active}>
+        <section hidden={!settings} className={ui.active}>
           <h2>Configuration loaded</h2>
           <ConfigurationSummary config={active} />
           <ApiAccess
@@ -93,8 +163,8 @@ export function App({ banking = false }: { banking?: boolean }) {
             }
           />
           <p>
-            This workspace is empty. Live API search is not available yet.
-            Reloading the page clears this configuration.
+            Use Search to query the configured APIs. Select records to add them
+            to the graph. Reloading the page clears this configuration.
           </p>
           <div className={ui.actions}>
             <a href="./">Back to home</a>
@@ -143,16 +213,21 @@ export function App({ banking = false }: { banking?: boolean }) {
       {reviewing && <WorkspaceReview onClose={() => review(false)} />}
       {loading && (
         <ConfigurationDialog
+          dirty={state.dirty}
           {...(active ? { current: active.name } : {})}
           onCancel={() => setLoading(false)}
           onApply={(config) => {
+            change("");
+            bump((i) => i + 1);
+            showSettings(true);
             setActive(config);
             setLoading(false);
           }}
         />
       )}
       <footer className={css.status} role="status">
-        0 entities · 0 connections
+        {state.entities} {state.entities === 1 ? "entity" : "entities"} ·{" "}
+        {state.links} {state.links === 1 ? "connection" : "connections"}
       </footer>
     </main>
   );

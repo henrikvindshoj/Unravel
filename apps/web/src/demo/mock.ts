@@ -23,7 +23,7 @@ export function bankingConnector(
   routes: ReadonlyMap<string, unknown[]>,
   simulate?: (
     signal: AbortSignal,
-    detail?: boolean,
+    action?: "page" | "customer" | "details",
   ) => Promise<ConnectorResponse | undefined>,
 ): Connector {
   const missing = { status: 404, data: null };
@@ -33,22 +33,18 @@ export function bankingConnector(
       const { url, init } = buildRestRequest(configuration.apis, request);
       if (init.method !== "GET") return { status: 405, data: null };
       const { pathname, searchParams } = url;
-      if (pathname === "/records" || pathname === "/customers") {
+      const type = pathname.startsWith("/search/") ? pathname.slice(8) : "";
+      if (type && Object.hasOwn(configuration.entities, type)) {
         const query = (searchParams.get("q") ?? "").trim().toLowerCase();
         const matches = index.filter(
           ({ id, text }) =>
-            text.includes(query) &&
-            (pathname === "/records" ||
-              records.get(id)!.key.type === "customer"),
+            text.includes(query) && records.get(id)!.key.type === type,
         );
-        if (pathname === "/customers")
-          return {
-            status: 200,
-            data: structuredClone(
-              matches.map(({ id }) => records.get(id)!.record),
-            ),
-          };
         const after = searchParams.get("after");
+        if (after === null && type === "customer" && matches.length) {
+          const failure = await simulate?.(signal, "customer");
+          if (failure) return failure;
+        }
         if (after !== null && simulate) {
           const failure = await simulate(signal);
           if (failure) return failure;
@@ -65,7 +61,7 @@ export function bankingConnector(
         )
           return { status: 400, data: null };
         const page = matches.slice(start, start + limit);
-        const items = page.map(({ id }) => records.get(id)!);
+        const items = page.map(({ id }) => records.get(id)!.record);
         const cursor =
           start + items.length < matches.length
             ? "record/" + page.at(-1)!.id
@@ -85,7 +81,7 @@ export function bankingConnector(
         const data = structuredClone(entity.record);
         // Supplemental fields are absent from search and expansion responses.
         if (entity.key.type === "payment") {
-          const failure = await simulate?.(signal, true);
+          const failure = await simulate?.(signal, "details");
           if (failure) return failure;
           data.reference = "DEMO-" + entity.key.id;
         } else if (entity.key.type === "account") {

@@ -1,3 +1,4 @@
+import { Search } from "./Search";
 import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
@@ -6,7 +7,6 @@ import {
   type Entity,
   type ResultMapping,
   type GraphKey,
-  RequestFailure,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -105,7 +105,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     }
   }
   const [loadingConfig, setLoadingConfig] = useState(false);
-  const [{ views, results, connector }] = useState(bankingPreview);
+  const [{ views, connector }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
   const [paused, setPaused] = useState(false);
@@ -143,19 +143,6 @@ function BankingGraph({ onReplace }: BankingProps) {
   const searchBar = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
-  const term = query.trim().toLowerCase();
-  const [response, setResponse] = useState<{
-    term: string;
-    rows: CardDescription[];
-    cancel?: () => void;
-    message?: string;
-    action?: string;
-    total?: number;
-    more?: () => void;
-    focusIndex?: number;
-  }>();
-  const matches = response?.term === term ? (response.rows ?? []) : [];
-
   useEffect(() => {
     const host = container.current!;
     setSettling(false);
@@ -289,82 +276,6 @@ function BankingGraph({ onReplace }: BankingProps) {
     };
   }, [view, motion, connector]);
 
-  useEffect(() => {
-    setResponse(undefined);
-    if (!term) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const engine = graph.current!;
-    const batch = engine.createResultBatch(
-      "mock",
-      {
-        api: "demo",
-        endpoint: "/records?q={{query}}",
-        resultsPath: "items",
-        totalPath: "total",
-        pagination: {
-          type: "cursor",
-          parameter: "after",
-          limit: "limit",
-          cursorPath: "cursor",
-        },
-        variables: { query: term },
-      },
-      {
-        signal,
-        validateRows: (rows) => rows.every(isDemoEntity),
-      },
-    );
-    let rows: CardDescription[] = [];
-    let total = 0;
-    async function load() {
-      if (batch.pending || signal.aborted) return;
-      setResponse({ term, rows, total, cancel: batch.cancel });
-      try {
-        const page = await batch.loadMore();
-        if (signal.aborted || graph.current !== engine) return;
-        const previous = rows.length;
-        rows = rows.concat(page.rows.filter(isDemoEntity).map(toCard));
-        total = page.total ?? rows.length;
-        setResponse({
-          term,
-          rows,
-          total,
-          ...(page.hasMore ? { more: load } : {}),
-          ...(previous ? { focusIndex: previous } : {}),
-        });
-      } catch (error) {
-        if (signal.aborted || graph.current !== engine) return;
-        const cancelled =
-          error instanceof DOMException && error.name === "AbortError";
-        const auth =
-          error instanceof RequestFailure &&
-          error.category === "authentication";
-        const message = cancelled
-          ? "Search cancelled."
-          : auth
-            ? "Demo session expired."
-            : error instanceof RequestFailure
-              ? error.message
-              : "Search unavailable.";
-        setResponse({
-          term,
-          rows,
-          total,
-          message,
-          action: auth ? "Renew demo session" : "Retry",
-          more: load,
-        });
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [term, view]);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (response?.focusIndex !== undefined)
-      list.current?.querySelectorAll("button")[response.focusIndex]?.focus();
-  }, [response]);
   useEffect(() => graph.current?.setTheme(theme), [theme, view]);
   function endpoint(id: string) {
     return timeline.ids.get(id) + " · " + id;
@@ -431,7 +342,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           if (selected) dismissDetails();
-          else if (term) {
+          else if (query) {
             searchBar.current?.focus();
             close();
           }
@@ -477,115 +388,21 @@ function BankingGraph({ onReplace }: BankingProps) {
           onFit={fit}
           onSearch={() => searchBar.current?.focus()}
         />
-        <div
-          className={css.find}
-          role="search"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) search("");
+        <Search
+          key={index}
+          graph={graph}
+          input={searchBar}
+          config={demoConfig}
+          query={query}
+          change={(value) => {
+            search(value);
+            if (value) inspect(undefined);
           }}
-          onKeyDown={(e) => {
-            if (!term || !matches.length) return;
-            const input = searchBar.current!;
-            const current = e.target as HTMLElement;
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              const buttons = Array.from(
-                e.currentTarget.querySelectorAll("button"),
-              );
-              const index = buttons.findIndex((button) => button === current);
-              const next =
-                index < 0 ? 0 : index + (e.key === "ArrowUp" ? -1 : 1);
-              (buttons[next] ?? input).focus();
-            } else if (
-              e.key === "Enter" &&
-              current === input &&
-              !e.nativeEvent.isComposing
-            ) {
-              e.preventDefault();
-              e.currentTarget.querySelector("button")?.click();
-            }
+          inspect={(card) => {
+            fromSearch.current = true;
+            inspect(card);
           }}
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" />
-          </svg>
-          <input
-            ref={searchBar}
-            type="search"
-            aria-label="Search banking records"
-            placeholder={
-              "Search " +
-              results.length.toLocaleString("en-US") +
-              " records by name or ID"
-            }
-            value={query}
-            onChange={(e) => {
-              search(e.target.value);
-              inspect(undefined);
-            }}
-          />
-          {term && response?.term === term && (
-            <div
-              ref={list}
-              className={css.results}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              {matches.length === 0 ? (
-                !response.cancel && !response.message && "No matching records"
-              ) : (
-                <div className={css.resultRows}>
-                  {matches.map((card, i) => (
-                    <button
-                      key={card.key.id}
-                      tabIndex={i === 0 ? 0 : -1}
-                      onClick={() => {
-                        fromSearch.current = true;
-                        inspect(card);
-                        search("");
-                      }}
-                    >
-                      {card.key.id} · {card.title}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {(matches.length > 0 || response.cancel || response.message) && (
-                <div className={css.resultCount}>
-                  <span aria-live="polite">
-                    {response.cancel
-                      ? matches.length
-                        ? "Loading more…"
-                        : "Searching…"
-                      : (response.message ?? (
-                          <>
-                            {matches.length.toLocaleString("en-US")} of{" "}
-                            {response.total?.toLocaleString("en-US")}{" "}
-                            {response.total === 1 ? "result" : "results"}
-                          </>
-                        ))}
-                  </span>
-                  {(response.cancel || response.more) && (
-                    <button onClick={response.cancel ?? response.more}>
-                      {response.cancel
-                        ? "Cancel"
-                        : (response.action ?? "Load more")}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        />
         <div className={css.controls} role="group" aria-label="Graph controls">
           <div className={css.history} role="group" aria-label="Graph history">
             {(["undo", "redo"] as const).map((action) => {
@@ -883,15 +700,6 @@ export function DetailFields({ fields }: { fields: readonly TextField[] }) {
         <dd>{f.value || "—"}</dd>
       </div>
     ));
-}
-
-function isDemoEntity(value: unknown): value is Entity {
-  const entity = value as Partial<Entity> | null;
-  return (
-    typeof entity?.key?.id === "string" &&
-    Object.hasOwn(cards, entity.key.type) &&
-    entity.record?.id === entity.key.id
-  );
 }
 
 function toCard(entity: Entity) {

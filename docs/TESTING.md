@@ -34,6 +34,10 @@ Vitest installs the MSW Node server in tests/network.ts for each test file. Regi
 
 Use the .spec.ts suffix for Playwright and import test and expect from ./fixtures inside tests/browser. The context blocks service workers and permits only local static resources by default. Mock future API calls explicitly with page.route and synthetic responses. The browser guard aborts and records unexpected HTTP requests and checks the list after each test. To verify either guard, temporarily add a test that catches the rejection from an unmocked fetch. Confirm the test fails with “Unexpected HTTP requests” and discard the temporary test.
 
+## Federated search
+
+Run `pnpm test tests/search.test.ts` for abort propagation, mapping validation, cursor recovery, deduplication and grouped history. The browser suite in `tests/browser/search.spec.ts` checks offline selection across type filters, stale continuations and two configured endpoints using intercepted synthetic responses. Confirm that typing sends no live requests before submission and retry calls only the failed endpoint.
+
 ## Empty start and navigation
 
 Run `pnpm test:browser tests/browser/onboarding.spec.ts` against a fresh build. The suite checks all three starting points by keyboard under the network guard, local summary review without mounting a graph, Escape and focus return, and cancellation or confirmation of scenario and home navigation. The unload test checks cancellation of the event. Actual browser prompts depend on browser settings and prior user interaction. See the [light home screen](images/start-light.png) and [discard prompt](images/discard-light.png).
