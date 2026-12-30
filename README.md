@@ -26,6 +26,8 @@ Before creating the graph, the preview validates its [banking configuration](app
 
 Search for **A001** to see a single owner and the account’s payment counts. Compare **A180** in **Joint account**. Both payment counts are zero because the example payments go to accounts owned by the two companies separately. Counts include all payments in the synthetic dataset, even when their cards are off the canvas. See [A001 in dark mode](docs/images/fields-dark.png) and [A180 in light mode](docs/images/fields-light.png).
 
+In **Common recipient**, click the **Paid to** link beside P405 to inspect its payment ID, amount and date. The [payment card example](docs/images/mapping-light.png) and [direct transfer example](docs/images/mapping-dark.png) use the same JSON mapping engine. The demo supplies synthetic results locally.
+
 In **Parallel transfers**, click each curve to inspect its payment ID, amount, accounts and date. The dashed loop summarises the route from Alice through Liva and back (P420 and P672). It counts as a connection and adds no payment to the dataset.
 
 In **Customer hub**, Henrik stays in the centre while two accounts, a device, an address and four outgoing payments settle around him. Click any payment to inspect its details.

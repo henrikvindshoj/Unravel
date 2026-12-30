@@ -49,7 +49,13 @@ Search requests use the reserved query variable. Entity actions use the source r
 
 ## Mapping
 
+Call `normalizeResults(configuration, request.map, rows, sourceKey)` from `@unravel/engine` after validating the configuration. Pass an array of parsed result objects, wrapping a single result in an array. Omit the source key for search. The function returns `{ entities, relationships }` without editing the graph or making requests. To commit, batch entity upserts before relationship upserts. The graph checks that referenced source cards still exist.
+
 Map each result independently. Entity aliases select either the result or a nested record via path. Each link references two aliases or the existing $source card. Search has no source. The optional link path selects the raw link record relative to the result. Resolve its id and label there. Action names are local to the type and require display labels.
+
+Aliases expire at the end of each row. Each configured ID must resolve to a nonblank string or safe integer. Integers become strings and string IDs retain leading zeroes. Repeated identities keep their first position and the last complete record. Link identity includes both ordered endpoints, link type and link ID. This preserves parallel transactions, reverse links and self-loops.
+
+An incomplete row rejects the whole call with a `MappingError` containing a zero-based `row` and a `path` identifying the mapping or record field. Rows must be plain JSON objects. The engine allows up to 1 MiB per row measured as compact UTF-8 JSON and up to 64 nested containers below the root. It rejects prototype keys and accessors.
 
 For example, the banking payments action maps this item to a payment linked to its sender. The transfers action maps the nested receiver to a customer and uses the outer item as the edge.
 

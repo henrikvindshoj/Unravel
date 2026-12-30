@@ -61,6 +61,9 @@ test("inspect a dashed link caption and a directed payment path", async ({
   await expect(details).toContainText("Paid to");
   await expect(details).toContainText("FromDKK 3200 · P405");
   await expect(details).toContainText("ToStrand Design · C003");
+  await expect(details).toContainText("Payment IDP405");
+  await expect(details).toContainText("Amount (DKK)3200");
+  await expect(details).toContainText("Date2026-01-01T05:00:00.000Z");
   await canvas.click({ position: { x: 770, y: 398 } });
   await expect(details).toHaveCount(0);
 });
