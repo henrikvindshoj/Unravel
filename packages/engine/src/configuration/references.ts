@@ -1,15 +1,29 @@
+import type { PropertyConfig } from "./text.js";
 import { member, reservedKey, validSegment } from "./path.js";
 import type { ConfigurationError } from "./validate.js";
 
-// Only the fields consumed after the schema check.
+// Shapes returned after the version 1.0 schema and reference checks.
+type Authentication =
+  | { type: "none" }
+  | { type: "bearer"; credential: string }
+  | { type: "apiKey"; credential: string; header: string };
 interface Request {
   api: string;
   endpoint: string;
+  method?: "GET" | "POST";
   label?: string;
   body?: Record<string, unknown>;
   resultsPath?: string;
   totalPath?: string;
-  pagination?: { cursorPath?: string; nextPath?: string };
+  pagination?: {
+    type: "page" | "offset" | "cursor" | "next" | "local";
+    parameter?: string;
+    size?: number;
+    start?: number;
+    limit?: string;
+    cursorPath?: string;
+    nextPath?: string;
+  };
   map: {
     entities: Record<string, { type: string; path?: string }>;
     links?: {
@@ -22,22 +36,38 @@ interface Request {
   };
 }
 export interface Configuration {
-  apis: Record<string, { connector?: string; baseUrl: string }>;
+  $schema?: string;
+  name: string;
+  version: "1.0";
+  apis: Record<
+    string,
+    { connector?: string; baseUrl: string; authentication: Authentication }
+  >;
   entities: Record<
     string,
     {
       id: string;
-      properties: { field: string }[];
+      label: string;
+      icon: string;
+      color: string;
+      properties: PropertyConfig[];
       title: string;
       subtitle?: string;
       actions?: Record<string, Request>;
-      details?: { request: Request };
+      details?: { request: Request; policy?: "inspect" | "add" | "manual" };
       refresh?: Request;
     }
   >;
   relationships: Record<
     string,
-    { properties?: { field: string }[]; label: string; refresh?: Request }
+    {
+      properties?: PropertyConfig[];
+      label: string;
+      directed: boolean;
+      style?: "solid" | "dashed";
+      color?: string;
+      refresh?: Request;
+    }
   >;
   search: Request[];
 }
