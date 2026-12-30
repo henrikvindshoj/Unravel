@@ -1,6 +1,6 @@
 import { Inspector, type Inspection } from "./Inspector";
 import { prepareAdditions } from "./Expansion";
-import { EntityMenu } from "./EntityMenu";
+import { EntityMenu, type OpenMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -137,6 +137,7 @@ function BankingGraph({ onReplace }: BankingProps) {
   const searchBar = useRef<HTMLInputElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
+  const menu = useRef<OpenMenu | null>(null);
   useEffect(() => {
     const host = container.current!;
     setSettling(false);
@@ -172,6 +173,22 @@ function BankingGraph({ onReplace }: BankingProps) {
         },
       },
       container: host,
+      adapters: {
+        search: ({ query }) => {
+          close();
+          search(query);
+          searchBar.current?.focus();
+        },
+        contextMenu: (request) => {
+          close();
+          menu.current?.(request);
+        },
+        details: ({ target, origin }) => {
+          fromSearch.current = origin === "search";
+          search("");
+          inspect(target);
+        },
+      },
       display: {
         cards,
         relationships,
@@ -348,7 +365,7 @@ function BankingGraph({ onReplace }: BankingProps) {
         ref={container}
         tabIndex={0}
         aria-label="Graph canvas"
-        aria-keyshortcuts="Shift+F10"
+        aria-keyshortcuts="Shift+F10 /"
         onPointerDown={(e) => {
           if (e.shiftKey) close();
         }}
@@ -371,26 +388,21 @@ function BankingGraph({ onReplace }: BankingProps) {
                     .map((f) => f.label + " • " + (f.value || "—")),
                 ].join("\n");
         }}
-        onClick={(e) => {
-          search("");
-          fromSearch.current = false;
-          inspect(e.shiftKey ? undefined : target(e.nativeEvent));
-        }}
+        onClick={() => search("")}
       />
       <EntityMenu
         key={index}
         graph={graph}
         host={container}
         config={demoConfig}
-        onOpen={close}
-        onInspect={inspect}
+        ref={menu}
       />
       <header className={css.header}>
         <Workspace
           onHome={() => navigate("home")}
           onLoad={() => setLoadingConfig(true)}
           onFit={fit}
-          onSearch={() => searchBar.current?.focus()}
+          onSearch={() => graph.current?.ui.search()}
         />
         <Search
           key={index}
@@ -402,10 +414,7 @@ function BankingGraph({ onReplace }: BankingProps) {
             search(value);
             if (value) inspect(undefined);
           }}
-          inspect={(card) => {
-            fromSearch.current = true;
-            inspect(card);
-          }}
+          inspect={(card) => graph.current?.ui.details(card, "search")}
         />
         <div className={css.controls} role="group" aria-label="Graph controls">
           <div className={css.history} role="group" aria-label="Graph history">
