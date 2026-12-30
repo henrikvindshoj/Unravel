@@ -10,7 +10,10 @@ interface Actions {
   click: (point: Point, toggle: boolean) => void;
   pan: (dx: number, dy: number) => void;
   zoom: (factor: number, focus: Point) => void;
-  background: (point: Point) => boolean;
+  target: (point: Point) => "card" | "background" | "link";
+  startCard: (point: Point) => void;
+  moveCard: (point: Point) => void;
+  endCard: (point?: Point) => void;
 }
 export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
   const controller = new AbortController();
@@ -20,7 +23,9 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
-  let drag: { id: number; start: Point; box: boolean; last: Point } | undefined;
+  let drag:
+    | { id: number; start: Point; box: boolean; card: boolean; last: Point }
+    | undefined;
   let moved = false;
   canvas.addEventListener(
     "pointerdown",
@@ -28,14 +33,14 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
       if (!e.isPrimary || drag) return;
       moved = false;
       const point = local(e);
-      if (
-        e.button !== 1 &&
-        (e.button !== 0 || (!e.shiftKey && !actions.background(point)))
-      )
-        return;
+      const target =
+        e.button === 0 && !e.shiftKey ? actions.target(point) : "background";
+      if ((e.button !== 0 && e.button !== 1) || target === "link") return;
+      if (target === "card") actions.startCard(point);
       drag = {
         id: e.pointerId,
         start: point,
+        card: target === "card",
         box: e.button === 0 && e.shiftKey,
         last: point,
       };
@@ -64,13 +69,16 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
         return;
       }
       canvas.style.cursor = "grabbing";
-      actions.pan(dx, dy);
+      if (drag.card) actions.moveCard(point);
+      else actions.pan(dx, dy);
     },
     options,
   );
   canvas.addEventListener("pointerleave", () => actions.hover(), options);
   const end = (e: PointerEvent) => {
     if (drag?.id !== e.pointerId) return;
+    if (drag.card)
+      actions.endCard(moved && e.type === "pointerup" ? local(e) : undefined);
     if (drag.box && moved)
       actions.rectangle(
         e.type === "pointerup"
@@ -104,7 +112,7 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
     "wheel",
     (e) => {
       e.preventDefault();
-      if (scale) return;
+      if (scale || drag?.card) return;
       const unit =
         e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
       const pinch = e.ctrlKey || e.metaKey;
@@ -134,7 +142,7 @@ export function attachGestures(canvas: HTMLCanvasElement, actions: Actions) {
     (event) => {
       event.preventDefault();
       const e = event as MouseEvent & { scale: number };
-      if (scale && e.scale > 0 && Number.isFinite(e.scale)) {
+      if (!drag?.card && scale && e.scale > 0 && Number.isFinite(e.scale)) {
         actions.zoom(e.scale / scale, local(e));
         scale = e.scale;
       }

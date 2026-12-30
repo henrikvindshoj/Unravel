@@ -13,11 +13,23 @@ export type GraphEdit =
   | { operation: "removeEntity"; key: GraphKey }
   | { operation: "removeRelationship"; key: RelationshipKey };
 
+export interface Placement {
+  key: GraphKey;
+  x: number;
+  y: number;
+  pinned: boolean;
+}
+export interface LayoutCommand {
+  before: Placement[];
+  after: Placement[];
+}
+
 type Item = Entity | Relationship;
 export interface Delta {
   before: Item | null;
   after: Item | null;
   index?: number;
+  placement?: Placement;
 }
 
 export function apply(store: GraphStore, changes: Delta[], edit: GraphEdit) {

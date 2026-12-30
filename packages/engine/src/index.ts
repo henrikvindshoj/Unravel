@@ -1,6 +1,6 @@
 import type { HistoryOptions } from "./core/history.js";
 export type { HistoryOptions };
-export type { GraphEdit } from "./core/edits.js";
+export type { GraphEdit, Placement } from "./core/edits.js";
 import type { Navigation } from "./renderer/camera.js";
 export {
   minZoom,
@@ -39,7 +39,10 @@ export class Unravel {
   redo() {
     return this.#graph.redo();
   }
-  get graph(): Omit<GraphSession, "dispose" | "on"> {
+  get graph(): Omit<
+    GraphSession,
+    "dispose" | "on" | "commitLayout" | "placement"
+  > {
     return this.#graph;
   }
 
@@ -76,6 +79,9 @@ export class Unravel {
     if (this.#renderer) return;
     // The initial snapshot already includes all pre-mount edits.
     this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
+    this.#graph.on("layoutChanged", ({ cards, undo }) =>
+      this.#renderer?.applyLayout(cards, undo),
+    );
     this.#graph.on("entitySelected", ({ keys }) =>
       this.#renderer?.setSelection(keys),
     );
@@ -85,6 +91,8 @@ export class Unravel {
       () => this.#graph.entityKeys(),
       this.#display && {
         ...this.#display,
+        placement: (key) => this.#graph.placement(key),
+        commitLayout: (command) => this.#graph.commitLayout(command),
         selection: () => this.#graph.selection(),
         select: (keys) => this.#graph.select(keys),
         read: () => this.#graph.snapshot(),
@@ -97,6 +105,16 @@ export class Unravel {
     if (!this.#renderer)
       throw new Error("Expected an initialized Unravel instance");
     return this.#renderer;
+  }
+
+  get selectedCards() {
+    return this.#mounted.selectedCards();
+  }
+  unpinSelected() {
+    this.#mounted.unpinSelected();
+  }
+  replayLayout() {
+    this.#mounted.replayLayout();
   }
 
   relationshipAt(point: Point) {
