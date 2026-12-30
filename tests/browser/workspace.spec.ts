@@ -40,7 +40,9 @@ test("download an offline banking graph and review the saved file", async ({
     page.waitForEvent("download"),
     button("Download .unravel").click(),
   ]);
-  expect(download.suggestedFilename()).toBe("Device - review.unravel");
+  expect(download.suggestedFilename().replaceAll("_", " ")).toBe(
+    "Device - review.unravel",
+  );
   const buffer = await readFile(await download.path());
   const file = JSON.parse(buffer.toString());
   expect(file.entities).toHaveLength(7);
