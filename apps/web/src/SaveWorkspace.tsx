@@ -1,3 +1,4 @@
+import { downloadName } from "./download";
 import type { Configuration, Unravel } from "@unravel/engine";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import ui from "./Configuration.module.css";
@@ -34,13 +35,7 @@ export function SaveWorkspace({
       const json = await engine.serializeWorkspace(configuration, name);
       if (graph.current !== engine || !ref.current?.open) return;
       const link = document.createElement("a");
-      const base = name
-        .trim()
-        .replace(/\.unravel$/i, "")
-        .replace(/[^\p{L}\p{N}._ -]+/gu, "-")
-        .replace(/^\.+/, "")
-        .slice(0, 60);
-      link.download = (base || "Workspace") + ".unravel";
+      link.download = downloadName(name, "unravel");
       const url = URL.createObjectURL(
         new Blob([json], { type: "application/json" }),
       );

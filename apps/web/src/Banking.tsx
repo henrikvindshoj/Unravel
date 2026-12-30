@@ -1,3 +1,4 @@
+import { ExportPng } from "./ExportPng";
 import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { WorkspaceReview } from "./WorkspaceReview";
 import { SaveWorkspace } from "./SaveWorkspace";
@@ -115,6 +116,7 @@ function BankingGraph({
   }
   const [opening, setOpening] = useState(false);
   const [refresh, setRefresh] = useState<RefreshScope>();
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, connector }] = useState(bankingPreview);
@@ -346,7 +348,14 @@ function BankingGraph({
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
-    if (refresh || opening || saving || loadingConfig || leaving !== undefined)
+    if (
+      exporting ||
+      refresh ||
+      opening ||
+      saving ||
+      loadingConfig ||
+      leaving !== undefined
+    )
       return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
@@ -371,7 +380,7 @@ function BankingGraph({
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [refresh, opening, saving, loadingConfig, leaving]);
+  }, [exporting, refresh, opening, saving, loadingConfig, leaving]);
   return (
     <main
       className={css.shell}
@@ -428,6 +437,10 @@ function BankingGraph({
           onRefresh={() => {
             close();
             setRefresh("graph");
+          }}
+          onExport={() => {
+            close();
+            setExporting(true);
           }}
           onHome={() => navigate("home")}
           onOpen={() => {
@@ -692,6 +705,14 @@ function BankingGraph({
             </button>
           </div>
         </dialog>
+      )}
+      {exporting && (
+        <ExportPng
+          graph={graph}
+          name={name}
+          empty={!timeline.ids.size}
+          onClose={() => setExporting(false)}
+        />
       )}
       {refresh && (
         <RefreshDialog

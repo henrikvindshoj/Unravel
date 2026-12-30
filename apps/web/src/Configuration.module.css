@@ -74,7 +74,9 @@
   margin-top: 24px;
 }
 .actions button,
+.actions a.primary,
 .open {
+  text-decoration: none;
   cursor: pointer;
   font: 600 14px system-ui;
   color: var(--fg);
@@ -83,7 +85,8 @@
   border-radius: 10px;
   padding: 11px 16px;
 }
-.actions .primary {
+.actions .primary,
+.actions a.primary {
   background: var(--accent);
   color: var(--bg);
   border-color: transparent;
@@ -166,4 +169,31 @@
   color: var(--accent);
   font-weight: 650;
   font-size: 16px;
+}
+.preview {
+  display: block;
+  width: 100%;
+  max-height: min(320px, 40dvh);
+  object-fit: contain;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.resolution {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.resolution select {
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-left: 6px;
+  padding: 7px;
 }

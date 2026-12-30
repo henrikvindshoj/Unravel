@@ -37,6 +37,8 @@ The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unr
 
 Right-click Henrik in **Shared device** and choose **Refresh record**, or choose **Unravel → Refresh graph** for all records on the canvas. In a configured workspace, use **Settings → Refresh graph**. Review the destinations before selecting **Refresh now**. The offline demo retrieves seven records and skips six connections without refresh mappings. Missing and failed records keep their saved values. Cancel while requests are running to discard pending updates. Undo reverses all changes together.
 
+Choose **Unravel → Export PNG** in the banking preview or **Settings → Export PNG** in a configured workspace. Check the [full graph preview](docs/images/png-dark.png), choose 1× or 2× and select **Download PNG**. The image includes offscreen cards, pins and labelled connections in the current theme. Controls, selection outlines and hover effects stay out of the image. Large graphs scale down automatically. Check the pixel dimensions and any sensitive information before sharing.
+
 Each scenario opens with two graph additions. Use the curved arrows at the top right or **Cmd/Ctrl+Z** and **Cmd/Ctrl+Shift+Z** to undo and redo. In **Shared device**, undo once to keep just the two customers and their shared MacBook. Redo restores the accounts, addresses and links offline. Switching scenarios starts a fresh history.
 
 Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.

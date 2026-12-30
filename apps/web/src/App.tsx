@@ -1,3 +1,4 @@
+import { ExportPng } from "./ExportPng";
 import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
@@ -59,6 +60,7 @@ export function App({ banking = false }: { banking?: boolean }) {
       window.history.replaceState(null, "", location.pathname);
   }
   const [refresh, setRefresh] = useState<RefreshScope>();
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -267,9 +269,10 @@ export function App({ banking = false }: { banking?: boolean }) {
             Use Search to query the configured APIs. Select records to add them
             to the graph. Reloading the page clears this configuration.
           </p>
-          <button className={ui.open} onClick={() => setRefresh("graph")}>
-            Refresh graph
-          </button>
+          <div className={ui.actions}>
+            <button onClick={() => setExporting(true)}>Export PNG</button>
+            <button onClick={() => setRefresh("graph")}>Refresh graph</button>
+          </div>
           <div className={ui.actions}>
             <a href="./">Back to home</a>
             <button onClick={() => review(true)}>Open workspace</button>
@@ -314,6 +317,14 @@ export function App({ banking = false }: { banking?: boolean }) {
             <a href="./vanilla.html">Plain TypeScript example</a>
           </div>
         </section>
+      )}
+      {exporting && active && (
+        <ExportPng
+          graph={graph}
+          name={workspace?.name ?? active.name}
+          empty={!state.entities}
+          onClose={() => setExporting(false)}
+        />
       )}
       {refresh && active && (
         <RefreshDialog

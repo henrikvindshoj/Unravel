@@ -338,6 +338,12 @@ export class Unravel {
     });
   }
 
+  async exportPng(density: 1 | 2 = 2) {
+    // Deliver queued graph edits without fitting or repainting the live camera.
+    await Promise.resolve();
+    return this.#mounted.exportPng(density);
+  }
+
   get selectedCards() {
     return this.#mounted.selectedCards();
   }

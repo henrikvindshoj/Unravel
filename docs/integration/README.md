@@ -348,3 +348,9 @@ After confirmation, pass the returned object as `workspace` to a new `Unravel` i
 Call `await engine.refresh(config, key)` for a typed entity key or a relationship key with endpoints. Use `await engine.refresh(config, undefined, { signal, onProgress })` for the whole graph. The callback receives the completed count and total. Up to four requests run concurrently. Results follow graph order and identify updated, unchanged, skipped, missing and failed records.
 
 Changes commit together once the requests finish. Cancellation, disposal, a concurrent graph edit or insufficient undo capacity prevents the commit. Undo and redo replay the stored data locally. A refresh with no changes leaves history untouched.
+
+## Export a PNG
+
+Call `const { blob, width, height, scale } = await engine.exportPng(2)` on a mounted graph. The returned `image/png` blob can be previewed or downloaded locally. Dimensions are in pixels. The optional argument requests 1 or 2 pixels per world unit and defaults to 2 regardless of display density. The actual scale may be lower for large graphs.
+
+The renderer fits card bounds, curve extrema and labels on a separate canvas with a 40-unit margin at the requested density. Output stays within 8,192 pixels per side and 16 megapixels. The live camera, selection and undo timeline are unchanged. Empty graphs, invalid bounds and encoding failures reject the promise.
