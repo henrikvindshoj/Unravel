@@ -77,6 +77,12 @@ Set `display.physics` to `{ seed: 42 }` to opt a card scene into the D3 layout. 
 
 Repulsion, attraction to the centre or targets, and one spring per distinct pair move the particles. Self-loops add no spring. On graph edits the layout retains surviving particles and resets the cooling schedule. The canvas owns the only animation loop and advances one tick per frame. It reuses card measurements and recomputes relationship paths for picking and drawing. Cooling stops frame requests and disposal cancels pending work. The optional `onSettling` callback reports changes in activity. Setting `reducedMotion: true` runs the same steps before drawing.
 
+### Pausing physics
+
+The layout keeps the pause flag separate from the cooling schedule. Pause blocks both simulation ticks and collision correction, including correction during graph updates and undo. An already scheduled frame may redraw the canvas. Pausing an idle layout leaves it idle. Edits can reheat the simulation while paused, but only resume allows it to advance. With reduced motion, resume settles pending work before the next draw.
+
+Manual edits, graph commands and camera gestures remain available. Cards may overlap temporarily. Replay is disabled while paused to prevent replacing the frozen positions. A new scenario creates a new running session.
+
 ### Card spacing
 
 With physics enabled, the scene passes measured card rectangles to the layout on each graph update. Set `display.physics.spacing` to a finite non-negative minimum gap in world units (default 24). Set `display.physics.fixed` to a predicate on entity keys to hold matching cards at their supplied coordinates or their current position when no target is supplied.

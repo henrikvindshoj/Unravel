@@ -90,3 +90,53 @@ it("holds manual pins away from the original spring target and releases them", (
   expect(layout.position("a")).toEqual(pin);
   layout.dispose();
 });
+
+it("freezes an active simulation and defers collisions during additions, moves and unpinning", () => {
+  const layout = new ForceLayout(42);
+  const bounds = { width: 220, height: 150 };
+  const a = { id: "a", bounds, target: { x: 0, y: 0 } };
+  const b = { id: "b", bounds, target: { x: 0, y: 0 } };
+  layout.update([a], []);
+  layout.tick();
+  layout.setPaused(true);
+  const origin = layout.position("a");
+  layout.update([a, b], [link]);
+  expect(layout.position("a")).toEqual(origin);
+  expect(layout.position("b")).toEqual(origin);
+  const moved = { id: "b", x: 25, y: 18 };
+  layout.place([{ ...moved, pinned: true }], false);
+  layout.place([{ ...moved, pinned: false }], false);
+  layout.update([a, b], [link]);
+  expect(layout.active).toBe(false);
+  for (let i = 0; i < 100; i++) layout.tick();
+  expect(layout.position("b")).toEqual({ x: 25, y: 18 });
+  expect(layout.position("a")).toEqual(origin);
+  layout.place([{ ...moved, pinned: true }], true);
+  expect(layout.position("a")).toEqual(origin);
+  layout.setPaused(false);
+  expect(settle(layout)).toBeGreaterThan(0);
+  expect(layout.position("a")).not.toEqual(origin);
+  expect(layout.position("b")).toEqual({ x: 25, y: 18 });
+  layout.dispose();
+});
+
+it("resumes the interrupted tick sequence and leaves idle layouts idle", () => {
+  const layout = new ForceLayout(7),
+    reference = new ForceLayout(7);
+  for (const current of [layout, reference]) {
+    current.update(vertices, [link]);
+    current.tick();
+  }
+  layout.setPaused(true);
+  const start = layout.position("a");
+  layout.tick();
+  expect(layout.position("a")).toEqual(start);
+  layout.setPaused(false);
+  expect(settle(layout)).toBe(settle(reference));
+  expect(layout.position("a")).toEqual(reference.position("a"));
+  layout.setPaused(true);
+  layout.setPaused(false);
+  expect(layout.active).toBe(false);
+  layout.dispose();
+  reference.dispose();
+});

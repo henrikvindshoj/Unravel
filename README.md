@@ -10,6 +10,8 @@ Each scenario opens with two graph additions. Use the curved arrows at the top r
 
 Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.
 
+Choose **Pause physics** in the top toolbar to arrange cards without moving their neighbours. Drag a card, then choose **Unpin**. The card stays where you dropped it until you choose **Resume physics**. Pinned cards stay fixed after resume. You can still pan, zoom, inspect, undo and redo while paused.
+
 Drag a card to pin it. To move a group, Shift-click the two customers in **Shared device**, then release Shift and drag either customer. Both cards keep their spacing and show pin icons. Choose **Unpin** beside the selection count to release the selected pins. One undo restores the entire group’s previous positions and pin states.
 
 Drag empty space or scroll with two fingers to pan. Pinch or turn the mouse wheel to zoom around the pointer. The bottom-right controls zoom out and in, reset the zoom to 100% when you click the percentage, and fit the whole graph between the toolbars.

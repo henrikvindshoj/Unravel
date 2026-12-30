@@ -21,6 +21,7 @@ export function Banking() {
   const [{ views, results }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
+  const [paused, setPaused] = useState(false);
   const [settling, setSettling] = useState(false);
   const [pins, setPins] = useState(0);
   const reducedMotion = window.matchMedia(
@@ -96,6 +97,7 @@ export function Banking() {
         position: (key) => view.positions.get(key.id)!,
       },
     });
+    setPaused(false);
     setCount(0);
     setPins(0);
     const updatePins = () =>
@@ -316,20 +318,51 @@ export function Banking() {
               );
             })}
           </div>
+          <button
+            className={css.physics}
+            aria-label={paused ? "Resume physics" : "Pause physics"}
+            title={paused ? "Resume physics" : "Pause physics"}
+            data-paused={paused}
+            onClick={() => {
+              const engine = graph.current;
+              if (!engine) return;
+              if (engine.physicsPaused) engine.resumePhysics();
+              else engine.pausePhysics();
+              setPaused(engine.physicsPaused);
+            }}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              fill="currentColor"
+            >
+              <path
+                d={paused ? "M3 2 14 8 3 14Z" : "M3 2h3v12H3zM10 2h3v12h-3z"}
+              />
+            </svg>
+            <span>{paused ? "Resume" : "Pause"}</span>
+          </button>
           {!reducedMotion && (
             <button
               className={css.layout}
-              disabled={settling || !timeline.ids.size}
+              disabled={paused || settling || !timeline.ids.size}
               onClick={() => {
                 close();
                 graph.current?.replayLayout();
               }}
             >
-              {settling ? "Settling…" : "Replay layout"}
+              {paused ? "Paused" : settling ? "Settling…" : "Replay layout"}
             </button>
           )}
-          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-            {theme === "dark" ? "Light" : "Dark"} theme
+          <button
+            className={css.theme}
+            aria-label={theme === "dark" ? "Light theme" : "Dark theme"}
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          >
+            {theme === "dark" ? "Light" : "Dark"}
+            <span> theme</span>
           </button>
         </div>
       </header>
