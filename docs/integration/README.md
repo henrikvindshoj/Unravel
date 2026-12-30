@@ -139,6 +139,25 @@ For entity actions pass the source record as `variables`. Additional `parameters
 
 The connector skips credential lookup for public APIs. It omits cookies and referrers, refuses redirects and limits decoded responses to 16 MiB. Check the HTTP status before mapping. HTTP errors return null data. Network failures, invalid JSON and unsafe properties reject the promise.
 
+## Loading results
+
+Use one batch per search or parent action. Create it from a validated request and the corresponding registered connector. Construction snapshots the request without dispatching it.
+
+```ts
+import { createResultBatch } from "@unravel/engine";
+
+const search = configuration.search[0]!;
+const api = configuration.apis[search.api]!;
+const batch = createResultBatch(engine.connectors, api.connector ?? "rest", {
+  ...search, variables: { query: "example" },
+});
+const first = await batch.loadMore(controller.signal);
+```
+
+Append `first.rows` in order. Each call returns only the new rows, the cumulative `loaded` count, an optional `total` and `hasMore`. When `hasMore` is true, offer a button that calls the same batch again. For local slices the total is the array length. Remote pages use the configured total when available. Resolve and validate records before adding them to the graph.
+
+Only one call can run at a time. Failed requests, malformed responses, oversized remote pages and cancellation leave the position unchanged. Abort pending work and discard the batch when its query, parent or workspace changes.
+
 ## Runtime credentials
 
 Pass a `CredentialProvider` as the second argument to `createRestConnector`. The connector resolves the destination from the validated API snapshot and calls the provider immediately before each protected request. The provider receives a frozen scope and an abort signal. Return a raw token or key, synchronously or asynchronously. Return `undefined` to decline. The connector adds the bearer prefix when needed. It never follows redirects or caches provider results.

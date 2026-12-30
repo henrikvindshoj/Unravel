@@ -75,4 +75,8 @@ Detail requests default to inspection when a request is declared. Set policy to 
 | next | nextPath | Missing or empty URL |
 | local | size | Last local slice |
 
-Default size is 20. Without pagination use local slices. Keep overflow within the active batch only. Refuse repeated continuations and next URLs outside the configured API. Never advance on failure. On a new explicit expansion fetch fresh data.
+The default size is 20. For page and offset requests set distinct query names in `parameter` and `limit`. For example, `{"type":"page","parameter":"p","limit":"per_page","start":0}` requests pages 0, 1, 2 and so on. Offset requests advance by the number of rows returned. A nonzero starting offset counts against the reported total.
+
+Set `totalPath` on the request to read a non-negative integer from the response, for example `meta.count`. Without a total, a short page ends the batch. A full final page may require one more user-initiated request to establish that no rows remain. With a known total an offset request can continue through short batches. An empty response array always ends the batch.
+
+Without pagination, or with `{"type":"local"}`, the engine fetches once and slices the returned rows locally. Only the active batch holds overflow. A new search or expansion starts a fresh batch. See [loading results](../integration/README.md#loading-results). Cursor and next URL handling follow in D05.

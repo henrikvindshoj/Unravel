@@ -6,6 +6,8 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
 
+Search for **Payment** to see the first 20 of 1,500 matches. Choose **Load more** to append the next 20 and focus the first new result. Search for **Alice** to try a shorter final batch. Closing search or changing the query starts a fresh batch.
+
 The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unravel** menu with Enter, use the arrow keys to select an action and press Escape to return. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
 
 Each scenario opens with two graph additions. Use the curved arrows at the top right or **Cmd/Ctrl+Z** and **Cmd/Ctrl+Shift+Z** to undo and redo. In **Shared device**, undo once to keep just the two customers and their shared MacBook. Redo restores the accounts, addresses and links offline. Switching scenarios starts a fresh history.

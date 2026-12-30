@@ -179,6 +179,26 @@ export function checkReferences(
     for (const key of ["resultsPath", "totalPath"] as const) {
       if (req[key]) fieldPath(path + "." + key, req[key]);
     }
+    const paging = req.pagination;
+    if (paging?.type === "page" || paging?.type === "offset") {
+      if (!paging.parameter?.trim())
+        errors.push({
+          path: path + ".pagination.parameter",
+          message: "Enter a parameter name.",
+        });
+      if (!paging.limit?.trim() || paging.parameter === paging.limit)
+        errors.push({
+          path: path + ".pagination.limit",
+          message: "Use a separate limit parameter.",
+        });
+    }
+    for (const key of ["size", "start"] as const) {
+      if (paging?.[key] !== undefined && !Number.isSafeInteger(paging[key]))
+        errors.push({
+          path: path + ".pagination." + key,
+          message: "Expected a safe integer.",
+        });
+    }
     for (const key of ["cursorPath", "nextPath"] as const) {
       if (req.pagination?.[key])
         fieldPath(path + ".pagination." + key, req.pagination[key]);
