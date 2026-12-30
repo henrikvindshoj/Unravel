@@ -3,7 +3,10 @@ import {
   type BatchRequest,
   type BatchOptions,
 } from "./connectors/pagination.js";
-import type { GraphKey } from "./core/graph.js";
+import { normalizeResults } from "./configuration/mapping.js";
+import type { Configuration } from "./configuration/references.js";
+import { RequestFailure } from "./connectors/recovery.js";
+import type { Entity, GraphKey } from "./core/graph.js";
 export { RequestFailure } from "./connectors/recovery.js";
 export {
   createResultBatch,
@@ -101,6 +104,46 @@ export class Unravel {
       ...settings,
       signal: AbortSignal.any(lifetimes),
     });
+  }
+
+  /** Resolve one detail projection. Only the caller decides whether to commit it. */
+  async loadEntityDetails(
+    config: Configuration,
+    source: Entity,
+    trigger: "inspect" | "add" | "manual",
+    options: Pick<BatchOptions, "signal" | "timeoutMs"> & {
+      parent?: GraphKey;
+    } = {},
+  ): Promise<Entity | undefined> {
+    const { key, record } = source;
+    const details = config.entities[key.type]?.details;
+    if (
+      !details ||
+      (trigger !== "manual" && (details.policy ?? "inspect") !== trigger)
+    )
+      return;
+    const existing = this.#graph.getEntity(key);
+    if (trigger === "add" && existing) return;
+    const { map, ...request } = details.request;
+    const connector = config.apis[request.api]!.connector ?? "rest";
+    const batch = this.createResultBatch(
+      connector,
+      { ...request, variables: record },
+      existing ? { ...options, parent: key } : options,
+    );
+    const page = await batch.loadMore();
+    if (page.rows.length !== 1 || page.hasMore)
+      throw new RequestFailure("malformed");
+    try {
+      const result = normalizeResults(config, map, page.rows, key);
+      const detail = result.entities.find(
+        (e) => e.key.type === key.type && e.key.id === key.id,
+      );
+      if (!detail) throw new RequestFailure("malformed");
+      return { key: detail.key, record: { ...record, ...detail.record } };
+    } catch {
+      throw new RequestFailure("malformed");
+    }
   }
 
   registerConnector(

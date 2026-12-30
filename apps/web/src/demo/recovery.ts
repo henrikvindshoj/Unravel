@@ -1,12 +1,14 @@
 import type { ConnectorResponse } from "@unravel/engine";
 
-// Opt-in, offline rehearsal. Only the first continuation in a scenario is affected.
+// Opt-in, offline rehearsal. Fail once per scenario, on either pagination or manual payment details.
 export function recoveryExample() {
   let example = new URLSearchParams(location.search).get("recovery");
   return async (
     signal: AbortSignal,
+    detail = false,
   ): Promise<ConnectorResponse | undefined> => {
-    const mode = example;
+    if (detail !== (example === "details")) return;
+    const mode = detail ? "500" : example;
     example = null;
     if (mode === "slow" || mode === "timeout") {
       await new Promise<void>((resolve, reject) => {

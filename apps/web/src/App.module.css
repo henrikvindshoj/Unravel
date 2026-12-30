@@ -629,3 +629,13 @@
   cursor: default;
   background: transparent;
 }
+
+.details button.loadDetails {
+  float: none;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px;
+  font-size: 14px;
+  color: var(--accent);
+  border: 1px solid var(--border);
+}

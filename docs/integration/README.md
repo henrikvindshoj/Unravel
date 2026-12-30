@@ -202,6 +202,12 @@ session.clear();
 
 A session matches the API name, canonical HTTPS origin including non-default port, auth type, header and lookup name. A custom provider must verify the entire scope against its own trusted destinations before releasing a value. Never use a configuration-supplied lookup name alone. Keep each session private to its workspace. Use `session.remove(scope)` to forget one value. A host owns its provider and must clear any stored values on teardown.
 
+## Entity detail retrieval
+
+Call `await engine.loadEntityDetails(config, entity, trigger, options)` with a validated configuration and normalized source entity. Use `"inspect"` when opening a record, `"add"` before inserting a new entity or `"manual"` for explicit loading and retries. The method returns `undefined` when no details are declared, an automatic trigger does not match the policy, or the entity already exists on add. Pass an optional `signal` and `timeoutMs`. Existing records use their graph revision automatically. For a new entity, supply the expansion source as `parent` to discard stale replies.
+
+The engine supplies the source record as request variables and requires a single result row mapping to the same typed ID. Successful detail fields override top-level source fields in a returned entity. No graph changes or response caching occur in the method. Keep the original on error. For additions, include the returned entity or original fallback in the same graph batch as its links. For inspection, retain the projection only until the inspector closes. Cancel pending work on dismissal.
+
 ## Planned integration API
 
 These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.

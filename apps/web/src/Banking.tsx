@@ -190,27 +190,30 @@ function BankingGraph({ onReplace }: BankingProps) {
       configuration.apis.demo.connector,
       connector(recoveryExample()),
     );
-    // Two local additions demonstrate batch history.
-    const first: GraphEdit[] = [],
-      rest: GraphEdit[] = [];
-    const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
-    for (const entity of view.entities) {
-      (initial.has(entity.key.id) ? first : rest).push({
-        operation: "upsertEntity",
-        entity,
-      });
-    }
-    for (const [i, relationship] of view.links.entries()) {
-      const ready =
-        initial.has(relationship.from.id) && initial.has(relationship.to.id);
-      const early = ready && (view.name !== "Parallel transfers" || i === 0);
-      (early ? first : rest).push({
-        operation: "upsertRelationship",
-        relationship,
-      });
-    }
-    engine.graph.batch(first);
-    engine.graph.batch(rest);
+    void prepareAdditions(engine, view.entities).then((entities) => {
+      if (graph.current !== engine) return;
+      // Two local additions demonstrate batch history.
+      const first: GraphEdit[] = [],
+        rest: GraphEdit[] = [];
+      const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
+      for (const entity of entities) {
+        (initial.has(entity.key.id) ? first : rest).push({
+          operation: "upsertEntity",
+          entity,
+        });
+      }
+      for (const [i, relationship] of view.links.entries()) {
+        const ready =
+          initial.has(relationship.from.id) && initial.has(relationship.to.id);
+        const early = ready && (view.name !== "Parallel transfers" || i === 0);
+        (early ? first : rest).push({
+          operation: "upsertRelationship",
+          relationship,
+        });
+      }
+      engine.graph.batch(first);
+      engine.graph.batch(rest);
+    });
     sync();
     engine.on("historyChanged", sync);
     void engine.initialize();
@@ -823,6 +826,41 @@ function toCard(entity: Entity) {
 
 type GraphRef = React.RefObject<Unravel | null>;
 
+// The bundled configuration has passed schema and reference checks before mount.
+const demoConfig = configuration as Configuration;
+
+async function prepareAdditions(
+  engine: Unravel,
+  entities: readonly Entity[],
+  parent?: GraphKey,
+) {
+  return Promise.all(
+    entities.map(async (entity) => {
+      const existing = engine.graph.getEntity(entity.key);
+      if (existing) return existing;
+      try {
+        return (
+          (await engine.loadEntityDetails(
+            demoConfig,
+            entity,
+            "add",
+            parent ? { parent } : {},
+          )) ?? entity
+        );
+      } catch (error) {
+        if (
+          parent &&
+          error instanceof DOMException &&
+          error.name === "AbortError"
+        )
+          throw error;
+        // The base record is still usable. The inspector can retry explicitly.
+        return entity;
+      }
+    }),
+  );
+}
+
 function RecordInspector({
   graph,
   card,
@@ -834,50 +872,73 @@ function RecordInspector({
 }) {
   const { id, type } = card.key;
   const config = cards[type as keyof typeof cards];
+  const policy = demoConfig.entities[type]!.details?.policy ?? "inspect";
   const [detail, setDetail] = useState<CardDescription>();
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<"idle" | "loading" | "failed" | "ready">(
+    "idle",
+  );
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    const engine = graph.current!;
     const controller = new AbortController();
     const { signal } = controller;
-    const request = config.details.request;
-    const batch = graph.current!.createResultBatch(
-      "mock",
-      { ...request, variables: { id } },
-      { signal },
-    );
-    void batch
-      .loadMore()
-      .then((page) => {
-        if (signal.aborted) return;
-        const [entity] = normalizeResults(
-          configuration,
-          request.map,
-          page.rows,
-        ).entities;
-        if (!entity || entity.key.id !== id || entity.key.type !== type)
-          throw new Error("Unmatched banking record");
+    const entity = engine.graph.getEntity({ id, type }) ?? {
+      key: { id, type },
+      record: { id },
+    };
+    if (!attempt && policy === "add") {
+      if (present) {
         setDetail(toCard(entity));
-      })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true);
-      });
+        setState(
+          entity.record.activityTotal === undefined ? "failed" : "ready",
+        );
+      }
+    } else if (attempt || policy === "inspect") {
+      setState("loading");
+      void engine
+        .loadEntityDetails(demoConfig, entity, attempt ? "manual" : "inspect", {
+          signal,
+          ...(present ? { parent: entity.key } : {}),
+        })
+        .then((result) => {
+          if (signal.aborted || graph.current !== engine) return;
+          if (result) setDetail(toCard(result));
+          setState("ready");
+        })
+        .catch(() => {
+          if (!signal.aborted) setState("failed");
+        });
+    }
     return () => controller.abort();
-  }, [graph, id, type, config, attempt]);
+  }, [graph, id, type, policy, present, attempt]);
+  const fields = (detail ?? card).fields.filter(
+    (f) =>
+      f.value !== "" ||
+      !["reference", "activityTotal", "accountCount"].includes(f.field),
+  );
   return (
     <>
       <dl>
-        <DetailFields fields={(detail ?? card).fields} />
+        <DetailFields fields={fields} />
       </dl>
-      {failed && (
+      {state === "failed" && (
+        <p role="alert">
+          Couldn’t load details. Existing values are still shown.
+        </p>
+      )}
+      {(state === "failed" ||
+        state === "loading" ||
+        (policy === "manual" && state === "idle")) && (
         <button
-          className={css.expand}
-          onClick={() => {
-            setFailed(false);
-            retry(attempt + 1);
-          }}
+          className={css.loadDetails}
+          disabled={state === "loading"}
+          onClick={() => retry(attempt + 1)}
         >
-          Retry details
+          {state === "loading"
+            ? "Loading details…"
+            : state === "failed"
+              ? "Retry details"
+              : "Load details"}
         </button>
       )}
       {!present ? (
@@ -911,6 +972,7 @@ function Expansion({
   action: { api: string; endpoint: string; label: string; map: ResultMapping };
 }) {
   const batch = useRef<ReturnType<Unravel["createResultBatch"]> | null>(null);
+  const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState<number>();
   const [more, setMore] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -928,7 +990,8 @@ function Expansion({
       { ...action, variables: { id: source.id } },
       { parent: source },
     ));
-    if (request.pending) return;
+    if (busy || request.pending) return;
+    setBusy(true);
     try {
       const page = await request.loadMore();
       if (request !== batch.current || graph.current !== engine) return;
@@ -938,7 +1001,9 @@ function Expansion({
         page.rows,
         source,
       );
-      const edits: GraphEdit[] = entities.map((entity) => ({
+      const additions = await prepareAdditions(engine, entities, source);
+      if (request !== batch.current || graph.current !== engine) return;
+      const edits: GraphEdit[] = additions.map((entity) => ({
         operation: "upsertEntity",
         entity,
       }));
@@ -954,13 +1019,15 @@ function Expansion({
       setFailed(false);
     } catch {
       if (request === batch.current) setFailed(true);
+    } finally {
+      if (request === batch.current) setBusy(false);
     }
   }
   return (
     <button
       className={css.expand}
       onClick={() => void expand()}
-      disabled={loaded !== undefined && !more}
+      disabled={busy || (loaded !== undefined && !more)}
     >
       {failed ? "Retry · " : more ? "Load more · " : ""}
       {action.label}

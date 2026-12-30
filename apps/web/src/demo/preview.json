@@ -37,6 +37,12 @@
           "label": "Address",
           "card": false,
           "details": true
+        },
+        {
+          "field": "accountCount",
+          "label": "Accounts",
+          "card": false,
+          "details": true
         }
       ],
       "actions": {
@@ -334,6 +340,12 @@
           "label": "Date",
           "card": false,
           "details": true
+        },
+        {
+          "field": "reference",
+          "label": "Reference",
+          "card": false,
+          "details": true
         }
       ],
       "actions": {
@@ -393,7 +405,8 @@
               }
             }
           }
-        }
+        },
+        "policy": "manual"
       }
     },
     "account": {
@@ -433,6 +446,12 @@
           "label": "Payments received",
           "card": false,
           "details": true
+        },
+        {
+          "field": "activityTotal",
+          "label": "Total payments",
+          "card": false,
+          "details": true
         }
       ],
       "details": {
@@ -446,7 +465,8 @@
               }
             }
           }
-        }
+        },
+        "policy": "add"
       }
     }
   },

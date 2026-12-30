@@ -21,7 +21,10 @@ export function bankingConnector(
   records: ReadonlyMap<string, Entity>,
   index: readonly { id: string; text: string }[],
   routes: ReadonlyMap<string, unknown[]>,
-  simulate?: (signal: AbortSignal) => Promise<ConnectorResponse | undefined>,
+  simulate?: (
+    signal: AbortSignal,
+    detail?: boolean,
+  ) => Promise<ConnectorResponse | undefined>,
 ): Connector {
   const missing = { status: 404, data: null };
   return {
@@ -78,9 +81,24 @@ export function bankingConnector(
       }
       if (pathname.startsWith("/records/")) {
         const entity = records.get(pathname.slice("/records/".length));
-        return entity
-          ? { status: 200, data: structuredClone(entity.record) }
-          : missing;
+        if (!entity) return missing;
+        const data = structuredClone(entity.record);
+        // Supplemental fields are absent from search and expansion responses.
+        if (entity.key.type === "payment") {
+          const failure = await simulate?.(signal, true);
+          if (failure) return failure;
+          data.reference = "DEMO-" + entity.key.id;
+        } else if (entity.key.type === "account") {
+          const { sent, received } = data.payments as {
+            sent: number;
+            received: number;
+          };
+          data.activityTotal = sent + received;
+        } else if (entity.key.type === "customer") {
+          data.accountCount =
+            routes.get("/customers/" + entity.key.id + "/account")?.length ?? 0;
+        }
+        return { status: 200, data };
       }
       const rows = routes.get(pathname);
       return rows ? { status: 200, data: structuredClone(rows) } : missing;

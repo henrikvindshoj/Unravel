@@ -8,6 +8,8 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking 
 
 Search for **Payment** to see the first 20 of 1,500 matches. Choose **Load more** to append the next 20 and focus the first new result. The offline connector returns a cursor after each batch, so the next search starts after the last displayed record. Search for **Alice** to try a shorter final batch. Closing search or changing the query starts a fresh batch.
 
+Inspect U101 to see the account count fetched on inspection. A001 gets its total payment count when added to the graph. Search for P401 and choose **Load details** to reveal its synthetic reference. Reopening the payment requires a new request. To simulate a failed manual request, use `?banking&recovery=details` and choose **Retry details** after the first attempt. [Manual loading](docs/images/details-dark.png) · [Retry](docs/images/details-light.png)
+
 To try recovery offline, open `?banking&recovery=slow`, search for **Payment** and choose **Load more**. Cancel within five seconds, then choose **Retry**. The first 20 results stay visible and the next page starts at P421. Use `?banking&recovery=500` for a simulated service failure. Each example affects only the first continuation in a scenario. Normal searches have no artificial delay.
 
 The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unravel** menu with Enter, use the arrow keys to select an action and press Escape to return. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
