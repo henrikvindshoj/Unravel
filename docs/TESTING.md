@@ -115,3 +115,7 @@ Run `pnpm test:browser tests/browser/expansion.spec.ts` against the built app. I
 ## Bulk expansion
 
 Run `pnpm test tests/bulk.test.ts` for concurrency, cancellation, stale parents, cursor history and consolidation. Run `pnpm test:browser tests/browser/bulk.spec.ts` after building. Compare the [success panel](images/bulk-dark.png) and [partial failure](images/bulk-light.png) using `?banking&recovery=bulk`. The mock fails Peter’s first customer action once per scenario. Retry should leave Henrik’s page unchanged.
+
+## Floating inspectors
+
+Run `pnpm test:browser tests/browser/inspector.spec.ts` against the built app. The suite captures clipboard writes inside the test page and simulates unavailable clipboard access. It checks ordered fields, long literal text, nested JSON, dismissal, search focus and the raw record before and after loading payment details. In **Parallel transfers**, inspect P420, P1547 and P672 individually and compare their IDs, amounts and accounts. See the [customer fields](images/inspector-dark.png) and [transfer JSON](images/inspector-light.png).

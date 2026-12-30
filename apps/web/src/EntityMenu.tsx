@@ -36,7 +36,7 @@ type Props = {
   host: RefObject<HTMLDivElement | null>;
   config: Configuration;
   onOpen: () => void;
-  onInspect?: (card: CardDescription) => void;
+  onInspect: (card: CardDescription) => void;
 };
 
 export function commonActions(
@@ -55,7 +55,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
   const [choice, choose] = useState<Action>();
   const [panel, display] = useState<{
     card: CardDescription;
-    action?: Action;
+    action: Action;
     group?: CardDescription[];
   }>();
   const menu = useRef<HTMLDivElement>(null);
@@ -174,7 +174,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
       <aside
         className={css.details}
         ref={details}
-        aria-label={panel.action ? "Connection action" : "Record details"}
+        aria-label="Connection action"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -185,7 +185,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
         <button onClick={close} aria-label="Close details">
           ×
         </button>
-        {panel.group && panel.action ? (
+        {panel.group ? (
           <BulkExpansion
             engine={graph.current!}
             config={config}
@@ -200,27 +200,14 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
               {panel.card.label} · {panel.card.key.id}
             </small>
             <h2>{panel.card.title}</h2>
-            {panel.action ? (
-              <Expansion
-                graph={graph}
-                source={panel.card.key}
-                config={config}
-                name={panel.action.name}
-                label={panel.action.label}
-                start
-              />
-            ) : (
-              <dl>
-                {panel.card.fields
-                  .filter((field) => field.details)
-                  .map((field, i) => (
-                    <div key={i}>
-                      <dt>{field.label}</dt>
-                      <dd>{field.value || "—"}</dd>
-                    </div>
-                  ))}
-              </dl>
-            )}
+            <Expansion
+              graph={graph}
+              source={panel.card.key}
+              config={config}
+              name={panel.action.name}
+              label={panel.action.label}
+              start
+            />
           </>
         )}
       </aside>
@@ -273,10 +260,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
         });
     }
   } else {
-    if (!multiple)
-      standard("Inspect details", () =>
-        onInspect ? onInspect(card) : display({ card }),
-      );
+    if (!multiple) standard("Inspect details", () => onInspect(card));
     for (const action of actions) {
       const page = multiple
         ? undefined

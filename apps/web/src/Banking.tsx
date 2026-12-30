@@ -1,4 +1,5 @@
-import { Expansion, prepareAdditions } from "./Expansion";
+import { Inspector, type Inspection } from "./Inspector";
+import { prepareAdditions } from "./Expansion";
 import { EntityMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { useState, useRef, useEffect } from "react";
@@ -9,9 +10,6 @@ import {
   validateConfiguration,
   minZoom,
   maxZoom,
-  type CardDescription,
-  type TextField,
-  type RelationshipDescription,
   type Configuration,
   type Theme,
   type GraphEdit,
@@ -114,7 +112,6 @@ function BankingGraph({ onReplace }: BankingProps) {
     window.matchMedia("(prefers-reduced-motion: reduce)"),
   );
   const [reducedMotion, setReducedMotion] = useState(motion.matches);
-  const closeDetails = useRef<HTMLButtonElement>(null);
   const fromSearch = useRef(false);
   useEffect(() => {
     function change() {
@@ -126,9 +123,7 @@ function BankingGraph({ onReplace }: BankingProps) {
   }, [motion]);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [query, search] = useState("");
-  const [selected, inspect] = useState<
-    CardDescription | RelationshipDescription
-  >();
+  const [selected, inspect] = useState<Inspection>();
   const [timeline, setTimeline] = useState({
     canUndo: false,
     canRedo: false,
@@ -287,9 +282,6 @@ function BankingGraph({ onReplace }: BankingProps) {
     const point = { x: event.offsetX, y: event.offsetY };
     return graph.current?.cardAt(point) ?? graph.current?.relationshipAt(point);
   }
-  useEffect(() => {
-    if (selected && fromSearch.current) closeDetails.current?.focus();
-  }, [selected]);
   function dismissDetails() {
     if (fromSearch.current) searchBar.current?.focus();
     else container.current?.focus();
@@ -344,8 +336,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       data-theme={theme}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (selected) dismissDetails();
-          else if (query) {
+          if (!selected && query) {
             searchBar.current?.focus();
             close();
           }
@@ -604,56 +595,15 @@ function BankingGraph({ onReplace }: BankingProps) {
         ))}
       </nav>
       {selected && (
-        <aside
-          className={css.details}
-          aria-label={
-            "from" in selected ? "Connection details" : "Record details"
-          }
-        >
-          <button
-            ref={closeDetails}
-            aria-label="Close details"
-            onClick={dismissDetails}
-          >
-            ×
-          </button>
-          {"from" in selected ? (
-            <>
-              <small>
-                {selected.key.type === "ReturnPath"
-                  ? "Return path · " + selected.key.id
-                  : selected.key.type === "Transfer"
-                    ? "Direct payment"
-                    : "Connection"}
-              </small>
-              <h2>{selected.label}</h2>
-              <dl>
-                <div>
-                  <dt>{selected.directed ? "From" : "Source"}</dt>
-                  <dd>{endpoint(selected.from.id)}</dd>
-                </div>
-                <div>
-                  <dt>{selected.directed ? "To" : "Related"}</dt>
-                  <dd>{endpoint(selected.to.id)}</dd>
-                </div>
-                <DetailFields fields={selected.fields} />
-              </dl>
-            </>
-          ) : (
-            <>
-              <small>
-                {selected.label} · {selected.subtitle}
-              </small>
-              <h2>{selected.title}</h2>
-              <RecordInspector
-                key={selected.key.id}
-                graph={graph}
-                card={selected}
-                present={timeline.ids.has(selected.key.id)}
-              />
-            </>
-          )}{" "}
-        </aside>
+        <Inspector
+          graph={graph}
+          selected={selected}
+          config={demoConfig}
+          close={close}
+          dismiss={dismissDetails}
+          focus={fromSearch.current}
+          supplemental={["reference", "activityTotal", "accountCount"]}
+        />
       )}
       {leaving !== undefined && (
         <dialog
@@ -704,125 +654,8 @@ function BankingGraph({ onReplace }: BankingProps) {
   );
 }
 
-export function DetailFields({ fields }: { fields: readonly TextField[] }) {
-  return fields
-    .filter((f) => f.details)
-    .map((f, i) => (
-      <div key={i}>
-        <dt>{f.label}</dt>
-        <dd>{f.value || "—"}</dd>
-      </div>
-    ));
-}
-
 function toCard(entity: Entity) {
   return describeCard(entity, cards[entity.key.type as keyof typeof cards]);
 }
 
-type GraphRef = React.RefObject<Unravel | null>;
-
-// The bundled configuration has passed schema and reference checks before mount.
 const demoConfig = configuration as Configuration;
-
-function RecordInspector({
-  graph,
-  card,
-  present,
-}: {
-  graph: GraphRef;
-  card: CardDescription;
-  present: boolean;
-}) {
-  const { id, type } = card.key;
-  const config = cards[type as keyof typeof cards];
-  const policy = demoConfig.entities[type]!.details?.policy ?? "inspect";
-  const [detail, setDetail] = useState<CardDescription>();
-  const [state, setState] = useState<"idle" | "loading" | "failed" | "ready">(
-    "idle",
-  );
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    const engine = graph.current!;
-    const controller = new AbortController();
-    const { signal } = controller;
-    const entity = engine.graph.getEntity({ id, type }) ?? {
-      key: { id, type },
-      record: { id },
-    };
-    if (!attempt && policy === "add") {
-      if (present) {
-        setDetail(toCard(entity));
-        setState(
-          entity.record.activityTotal === undefined ? "failed" : "ready",
-        );
-      }
-    } else if (attempt || policy === "inspect") {
-      setState("loading");
-      void engine
-        .loadEntityDetails(demoConfig, entity, attempt ? "manual" : "inspect", {
-          signal,
-          ...(present ? { parent: entity.key } : {}),
-        })
-        .then((result) => {
-          if (signal.aborted || graph.current !== engine) return;
-          if (result) setDetail(toCard(result));
-          setState("ready");
-        })
-        .catch(() => {
-          if (!signal.aborted) setState("failed");
-        });
-    }
-    return () => controller.abort();
-  }, [graph, id, type, policy, present, attempt]);
-  const fields = (detail ?? card).fields.filter(
-    (f) =>
-      f.value !== "" ||
-      !["reference", "activityTotal", "accountCount"].includes(f.field),
-  );
-  return (
-    <>
-      <dl>
-        <DetailFields fields={fields} />
-      </dl>
-      {state === "failed" && (
-        <p role="alert">
-          Couldn’t load details. Existing values are still shown.
-        </p>
-      )}
-      {(state === "failed" ||
-        state === "loading" ||
-        (policy === "manual" && state === "idle")) && (
-        <button
-          className={css.loadDetails}
-          disabled={state === "loading"}
-          onClick={() => retry(attempt + 1)}
-        >
-          {state === "loading"
-            ? "Loading details…"
-            : state === "failed"
-              ? "Retry details"
-              : "Load details"}
-        </button>
-      )}
-      {!present ? (
-        <p>Outside this view</p>
-      ) : (
-        "actions" in config && (
-          <div className={css.actions}>
-            <small>Explore connections</small>
-            {Object.entries(config.actions).map(([name, action]) => (
-              <Expansion
-                config={demoConfig}
-                key={JSON.stringify([card.key.type, card.key.id, name])}
-                name={name}
-                graph={graph}
-                source={card.key}
-                label={action.label}
-              />
-            ))}
-          </div>
-        )
-      )}
-    </>
-  );
-}
