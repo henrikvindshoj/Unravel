@@ -63,7 +63,17 @@ For example, the banking payments action maps this item to a payment linked to i
 {"id":"P401","amount":"1250","date":"2026-11-24","receiver":{"id":"U102","name":"Alice Holm","city":"Copenhagen"}}
 ```
 
-Detail requests default to inspection when a request is declared. Set policy to add or manual to change this. Refresh uses the explicit refresh request in the record context. Report unsupported refresh rather than silently fetching adjacent records.
+Set `entities.<type>.details.request` to retrieve supplemental fields for one typed ID. Omit the entire `details` block for records that need no extra request. The optional `details.policy` determines when the request runs.
+
+| Policy | Trigger | Banking example |
+| --- | --- | --- |
+| `inspect` (default) | Each time the inspector opens | Customer account count |
+| `add` | Before committing a new graph entity, once per addition | Account payment total |
+| `manual` | Only when the user chooses **Load details** | Payment reference |
+
+Inspection and manual results last only for the open inspector. Additions include the resolved fields in the graph record, so undo and redo need no further request. On failure, existing fields remain visible and the user can retry.
+
+Refresh uses the explicit refresh request in the record context. Report unsupported refresh rather than silently fetching adjacent records.
 
 ## Pagination
 

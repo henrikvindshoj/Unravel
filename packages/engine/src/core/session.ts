@@ -315,6 +315,11 @@ export class GraphSession {
     this.#run("batch", () => this.#commit(edits));
   }
 
+  getEntity(key: GraphKey) {
+    this.#active();
+    return this.#store.getEntity(key);
+  }
+
   entityKeys() {
     this.#active();
     return this.#store.entityKeys();

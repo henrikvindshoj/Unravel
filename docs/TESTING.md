@@ -49,6 +49,8 @@ The 1,940 records comprise 100 customers, 20 companies, 180 accounts, 1,500 paym
 
 Run `pnpm test banking.test.ts` to check the counts, IDs, seed behaviour, references and paths without any API access.
 
+Run `pnpm test tests/details.test.ts` to verify request counts by policy, replay, identity checks and stale response handling. The offline browser test in `tests/browser/details.spec.ts` also checks that a failed manual request leaves payment fields visible and retry succeeds.
+
 ## Offline graph fixtures
 
 Run `pnpm benchmark:fixtures 42` from the repository root or use `node tests/performance/benchmark.ts 42` directly with Node 24 or 26. The runner needs no external services or dependencies. The optional unsigned 32-bit seed defaults to 42. Run from a clean checkout so the recorded revision identifies the measured code.
