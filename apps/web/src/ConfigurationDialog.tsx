@@ -6,7 +6,13 @@ import {
 } from "@unravel/engine";
 import css from "./Configuration.module.css";
 
-export function ConfigurationSummary({ config }: { config: Configuration }) {
+export function ConfigurationSummary({
+  config,
+  review = false,
+}: {
+  config: Configuration;
+  review?: boolean;
+}) {
   return (
     <div className={css.summary}>
       <h2>{config.name}</h2>
@@ -25,7 +31,19 @@ export function ConfigurationSummary({ config }: { config: Configuration }) {
         </div>
         <div>
           <dt>APIs</dt>
-          <dd>{Object.keys(config.apis).join(", ")}</dd>
+          <dd>
+            {Object.entries(config.apis).map(([name, api]) => (
+              <section key={name}>
+                <bdi>{name}</bdi>
+                {review && api.authentication.type !== "none" && (
+                  <>
+                    {" "}
+                    · <bdi dir="ltr">{new URL(api.baseUrl).origin}</bdi>
+                  </>
+                )}
+              </section>
+            ))}
+          </dd>
         </div>
       </dl>
     </div>
@@ -103,7 +121,7 @@ export function ConfigurationDialog({
       </h2>
       {candidate ? (
         <>
-          <ConfigurationSummary config={candidate} />
+          <ConfigurationSummary config={candidate} review />
           {current !== undefined ? (
             <p>
               Replacing <strong>{current}</strong> clears its graph and undo

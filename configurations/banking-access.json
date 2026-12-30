@@ -1,0 +1,83 @@
+{
+  "$schema": "../schemas/config.schema.json",
+  "name": "Banking API access example",
+  "version": "1.0",
+  "apis": {
+    "bank": {
+      "baseUrl": "https://bank.example.test:8443/v1",
+      "authentication": {
+        "type": "bearer",
+        "credential": "session"
+      }
+    },
+    "partner": {
+      "baseUrl": "https://partner.example.test",
+      "authentication": {
+        "type": "apiKey",
+        "credential": "session",
+        "header": "X-Partner-Key"
+      }
+    }
+  },
+  "entities": {
+    "customer": {
+      "label": "Customer",
+      "title": "{{name}}",
+      "id": "id",
+      "icon": "UserRound",
+      "color": "#87b6ff",
+      "properties": [
+        {
+          "field": "city",
+          "label": "City",
+          "card": true,
+          "details": true
+        }
+      ],
+      "actions": {
+        "transfers": {
+          "api": "partner",
+          "endpoint": "/customers/{{id}}/payments",
+          "map": {
+            "entities": {
+              "result": {
+                "type": "customer",
+                "path": "receiver"
+              }
+            },
+            "links": [
+              {
+                "type": "transfer",
+                "id": "id",
+                "from": "$source",
+                "to": "result"
+              }
+            ]
+          },
+          "label": "Direct transfers",
+          "resultsPath": "items"
+        }
+      }
+    }
+  },
+  "relationships": {
+    "transfer": {
+      "label": "{{amount}} DKK",
+      "directed": true
+    }
+  },
+  "search": [
+    {
+      "api": "bank",
+      "endpoint": "/customers?q={{query}}",
+      "map": {
+        "entities": {
+          "result": {
+            "type": "customer"
+          }
+        }
+      },
+      "resultsPath": "items"
+    }
+  ]
+}

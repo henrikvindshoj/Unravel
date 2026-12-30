@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
 import { validateConfiguration } from "../packages/engine/src/index";
+import access from "../configurations/banking-access.json";
 import bank from "../configurations/banking.json";
 import github from "../configurations/github.json";
 import demo from "../apps/web/src/demo/preview.json";
 
-it.each([bank, github, demo])(
+it.each([bank, github, demo, access])(
   "validates $name locally without changing it",
   (sample) => {
     const original = structuredClone(sample);

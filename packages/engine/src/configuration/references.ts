@@ -1,3 +1,4 @@
+import { apiBase, validKeyHeader } from "./authentication.js";
 import type { PropertyConfig } from "./text.js";
 import { member, reservedKey, validSegment } from "./path.js";
 import type { ConfigurationError } from "./validate.js";
@@ -215,11 +216,32 @@ export function checkReferences(
       "connector",
       available,
     );
+    const auth = api.authentication;
+    if (auth.type !== "none" && !auth.credential.trim())
+      errors.push({
+        path: path + ".authentication.credential",
+        message: "Enter a credential lookup name.",
+      });
+    if (auth.type === "apiKey" && !validKeyHeader(auth.header))
+      errors.push({
+        path: path + ".authentication.header",
+        message: "Use a custom API key header such as X-API-Key.",
+      });
     if (api.baseUrl.includes("{{") || api.baseUrl.includes("}}"))
       errors.push({
         path: path + ".baseUrl",
         message: "API base URLs cannot contain placeholders.",
       });
+    else {
+      try {
+        apiBase(api.baseUrl);
+      } catch {
+        errors.push({
+          path: path + ".baseUrl",
+          message: "Expected a valid HTTPS API base URL.",
+        });
+      }
+    }
   }
   config.search.forEach((req, i) =>
     request("$.search[" + i + "]", req, "search"),

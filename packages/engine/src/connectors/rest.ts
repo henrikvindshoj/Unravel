@@ -1,3 +1,10 @@
+import { apiBase, checkPath, unsafe } from "../configuration/authentication.js";
+import {
+  credentialScope,
+  checkCredential,
+  type CredentialProvider,
+  type AuthSettings,
+} from "./credentials.js";
 import { reservedKey, resolvePath } from "../configuration/path.js";
 import type { Connector, ConnectorRequest } from "./registry.js";
 import { read } from "./read.js";
@@ -7,33 +14,13 @@ type APIs = Readonly<
     string,
     {
       baseUrl: string;
-      authentication: { type: string };
+      authentication: AuthSettings;
       connector?: string;
     }
   >
 >;
 
 const placeholder = /{{\s*([\w.-]+)\s*}}/g;
-const unsafe = () => new TypeError("Invalid or out-of-scope API path.");
-
-// Check before URL normalization. Encoded separators can reveal hidden dot segments.
-function checkPath(path: string) {
-  for (let depth = 0; depth < 8; depth++) {
-    if (
-      path.startsWith("//") ||
-      path.includes("\\") ||
-      /(?:^|\/)\.{1,2}(?:\/|$)/.test(path)
-    )
-      throw unsafe();
-    const next = path.replace(/%(25|2e|2f|5c)/gi, (_, hex: string) =>
-      String.fromCharCode(parseInt(hex, 16)),
-    );
-    if (next === path) return;
-    path = next;
-  }
-  throw unsafe();
-}
-
 function value(variables: unknown, path: string) {
   const result = resolvePath(variables, path);
   if (result === undefined) throw new TypeError("Missing request variable.");
@@ -109,15 +96,7 @@ function json(input: unknown, variables: unknown, depth = 0): unknown {
 export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
   const api = Object.hasOwn(apis, request.api) ? apis[request.api] : undefined;
   if (!api) throw new TypeError("Unknown API.");
-  const { baseUrl } = api;
-  if (
-    !/^https:\/\/[^/?#@\s]+(\/[^?#\s]*)?$/.test(baseUrl) ||
-    /[{}\\]/.test(baseUrl) ||
-    !URL.canParse(baseUrl)
-  )
-    throw unsafe();
-  checkPath(baseUrl.slice("https://".length));
-  const base = new URL(baseUrl);
+  const base = apiBase(api.baseUrl);
   const prefix = base.pathname.replace(/\/$/, "") + "/";
   const { endpoint, method = "GET", variables = {} } = request;
   if (
@@ -159,22 +138,63 @@ export function buildRestRequest(apis: APIs, request: ConnectorRequest) {
   return { url, init };
 }
 
-export function createRestConnector(apis: APIs): Connector {
+export function getCredentialScope(apis: APIs, api: string) {
+  if (!Object.hasOwn(apis, api)) throw new TypeError("Unknown API.");
+  const settings = apis[api]!;
+  if ((settings.connector ?? "rest") !== "rest")
+    throw new TypeError("Expected a REST API.");
+  return settings.authentication.type === "none"
+    ? undefined
+    : credentialScope(
+        api,
+        apiBase(settings.baseUrl).origin,
+        settings.authentication,
+      );
+}
+
+export function createRestConnector(
+  apis: APIs,
+  provider?: CredentialProvider,
+): Connector {
   const scope = structuredClone(apis);
   return {
     async execute(request, signal) {
       signal.throwIfAborted();
-      const { url, init } = buildRestRequest(scope, request);
-      const api = scope[request.api]!;
-      if (
-        (api.connector ?? "rest") !== "rest" ||
-        api.authentication.type !== "none"
-      )
-        throw new TypeError("Expected a public REST API.");
-      const response = await fetch(url, { ...init, signal }).catch(() => {
+      const name = request.api;
+      const { url, init } = buildRestRequest(scope, { ...request, api: name });
+      const api = scope[name]!;
+      if ((api.connector ?? "rest") !== "rest")
+        throw new TypeError("Expected a REST API.");
+      let secret: string | undefined;
+      if (api.authentication.type !== "none") {
+        const destination = credentialScope(
+          name,
+          url.origin,
+          api.authentication,
+        );
+        try {
+          secret = await provider?.(destination, signal);
+        } catch {
+          signal.throwIfAborted();
+          throw new Error("Credential provider failed.");
+        }
+        signal.throwIfAborted();
+        if (secret === undefined) throw new Error("API credential required.");
+        checkCredential(secret);
+        const headers = new Headers(init.headers);
+        headers.set(
+          destination.header,
+          destination.type === "bearer" ? "Bearer " + secret : secret,
+        );
+        init.headers = headers;
+      }
+      let response: Response;
+      try {
+        response = await fetch(url, { ...init, signal });
+      } catch {
         signal.throwIfAborted();
         throw new Error("REST request failed.");
-      });
+      }
       if (
         response.redirected ||
         (response.status >= 300 && response.status < 400)
@@ -182,19 +202,38 @@ export function createRestConnector(apis: APIs): Connector {
         void response.body?.cancel().catch(() => {});
         throw new Error("API redirect refused.");
       }
+      const headers = Object.fromEntries(response.headers);
+      const echoesSecret = (text: unknown) =>
+        secret !== undefined &&
+        typeof text === "string" &&
+        text.includes(secret);
+      if (
+        secret &&
+        Object.entries(headers).some(
+          ([key, value]) => echoesSecret(key) || echoesSecret(value),
+        )
+      ) {
+        void response.body?.cancel().catch(() => {});
+        throw new Error("Unsafe API response.");
+      }
       const text = response.body
         ? await read(
             response.body,
             signal,
             16 * 1024 * 1024,
             new RangeError("API response exceeds 16 MiB."),
-          )
+          ).catch((error) => {
+            signal.throwIfAborted();
+            if (secret) throw new Error("Could not read API response.");
+            throw error;
+          })
         : "";
       let data: unknown = null;
       if (response.ok && text) {
         try {
           data = JSON.parse(text, (key, field: unknown) => {
-            if (reservedKey(key)) throw new TypeError();
+            if (reservedKey(key) || echoesSecret(key) || echoesSecret(field))
+              throw new TypeError();
             return field;
           });
         } catch {
@@ -203,7 +242,7 @@ export function createRestConnector(apis: APIs): Connector {
       }
       return {
         status: response.status,
-        headers: Object.fromEntries(response.headers),
+        headers,
         data,
       };
     },
