@@ -160,6 +160,26 @@ The REST connector supplies its trusted API base URL for [next link validation](
 
 Only one call can run at a time. Failed requests, malformed responses, oversized remote pages and cancellation leave the position unchanged. Abort pending work and discard the batch when its query, parent or workspace changes.
 
+## Cancellation and recovery
+
+For workspace requests use `engine.createResultBatch(connectorName, request, options)`. It binds the batch to the engine lifetime. Pass `parent: { type, id }` for a record action. Updating or removing the parent aborts the request and invalidates the batch, even if undo restores the same ID. A new workspace needs a new engine. Independent parents can finish in any order.
+
+```ts
+const payments = engine.createResultBatch("rest", {
+  ...action, variables: customer.record,
+}, {
+  parent: customer.key,
+  timeoutMs: 30_000,
+  validateRows: rows => rows.every(row => typeof row === "object" && row !== null),
+});
+const page = await payments.loadMore();
+```
+
+- Show a loading indicator near the initiating control while `batch.pending` is true. Call `batch.cancel()` to abort only that attempt. Retry with `batch.loadMore()`. Keep successful rows visible. A caller signal passed to `loadMore` also cancels a single attempt. A signal in the batch options retires the whole batch.
+- Each attempt defaults to 30 seconds. Set `timeoutMs` to a positive integer in milliseconds. Optional synchronous `validateRows` checks the transport rows before consuming a continuation. A local response is checked before slicing.
+- Handle cancellation as `AbortError`. A `RequestFailure` carries a safe message, category and optional HTTP status. Offer sign-in on authentication failures, explain permission failures (403) and ask the user to wait on rate limits (429). Timeout, malformed response, network and server errors leave the page available for explicit retry. Display a generic message for unexpected connector errors. Never render raw exceptions or response bodies.
+- The optional third argument to `createRestConnector` receives the affected credential scope when a protected API lacks a credential or returns 401. The app offers **Sign in again** for that API. The next explicit attempt calls the provider again. A 403 does not prompt for credentials.
+
 ## Runtime credentials
 
 Pass a `CredentialProvider` as the second argument to `createRestConnector`. The connector resolves the destination from the validated API snapshot and calls the provider immediately before each protected request. The provider receives a frozen scope and an abort signal. Return a raw token or key, synchronously or asynchronously. Return `undefined` to decline. The connector adds the bearer prefix when needed. It never follows redirects or caches provider results.

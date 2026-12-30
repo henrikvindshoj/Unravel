@@ -1,13 +1,20 @@
+import { RequestFailure } from "./recovery.js";
 import { continuation, initialCursors, nextLinks } from "./continuation.js";
 import { resolvePath } from "../configuration/path.js";
 import type { Configuration } from "../configuration/references.js";
 import type { ConnectorRegistry, ConnectorRequest } from "./registry.js";
 
-type BatchRequest = ConnectorRequest &
+export type BatchRequest = ConnectorRequest &
   Pick<
     Configuration["search"][number],
     "pagination" | "resultsPath" | "totalPath"
   >;
+
+export interface BatchOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  validateRows?: (rows: readonly unknown[]) => boolean;
+}
 
 export interface ResultPage {
   readonly rows: readonly unknown[];
@@ -21,7 +28,7 @@ function readRows(data: unknown, path?: string): unknown[] {
   if (Array.isArray(value)) return value;
   if (value === null) return [];
   if (typeof value === "object") return [value];
-  throw new TypeError("Expected an array or result object.");
+  throw new RequestFailure("malformed");
 }
 
 /** Create one isolated batch for an action and parent. Nothing is fetched until loadMore. */
@@ -29,7 +36,14 @@ export function createResultBatch(
   registry: ConnectorRegistry,
   connector: string,
   request: BatchRequest,
+  { timeoutMs = 30000, signal: lifetime, validateRows }: BatchOptions = {},
 ) {
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > 2147483647
+  )
+    throw new RangeError("Invalid request timeout.");
   const { pagination, resultsPath, totalPath, ...base } =
     structuredClone(request);
   const mode = pagination?.type ?? "local";
@@ -85,16 +99,27 @@ export function createResultBatch(
 
   let position = start,
     loaded = 0,
-    pending = false,
     done = false;
+  let pending: AbortController | undefined;
   let total: number | undefined;
   let local: unknown[] | undefined;
 
-  async function loadMore(signal?: AbortSignal): Promise<ResultPage> {
-    signal?.throwIfAborted();
+  async function loadMore(caller?: AbortSignal): Promise<ResultPage> {
+    lifetime?.throwIfAborted();
+    caller?.throwIfAborted();
     if (pending || done)
       throw new Error(pending ? "Page already loading." : "Batch exhausted.");
-    pending = true;
+    const attempt = new AbortController();
+    pending = attempt;
+    const signal = AbortSignal.any([
+      attempt.signal,
+      ...(caller ? [caller] : []),
+      ...(lifetime ? [lifetime] : []),
+    ]);
+    const timer = setTimeout(
+      () => attempt.abort(new RequestFailure("timeout")),
+      timeoutMs,
+    );
     try {
       if (!Number.isSafeInteger(position))
         throw new RangeError(
@@ -105,14 +130,16 @@ export function createResultBatch(
       if (local) {
         rows = local.slice(loaded, loaded + size);
       } else {
-        const { status, data } = await registry.execute(
+        const response = await registry.execute(
           connector,
           pageRequest(),
           signal,
         );
-        signal?.throwIfAborted();
-        if (status < 200 || status >= 300)
-          throw new Error("Page request failed.");
+        signal.throwIfAborted();
+        if (!response || !Number.isInteger(response.status))
+          throw new RequestFailure("malformed");
+        const { status, data } = response;
+        if (status < 200 || status >= 300) throw RequestFailure.http(status);
         rows = readRows(data, resultsPath);
         if (mode !== "local" && rows.length > size)
           throw new RangeError("Page exceeds the requested limit.");
@@ -124,9 +151,12 @@ export function createResultBatch(
             !Number.isSafeInteger(reported) ||
             reported < 0
           )
-            throw new TypeError("Expected a non-negative integer total.");
+            throw new RequestFailure("malformed");
           count = reported;
         }
+        if (validateRows && !validateRows(rows))
+          throw new RequestFailure("malformed");
+        signal.throwIfAborted();
         if (path) {
           const token = continuation(data, path);
           if (follow) next = token === undefined ? undefined : follow(token);
@@ -158,8 +188,15 @@ export function createResultBatch(
       if (done) local = undefined;
       return { rows, loaded, total, hasMore: !done };
     } finally {
-      pending = false;
+      clearTimeout(timer);
+      pending = undefined;
     }
   }
-  return { loadMore };
+  return {
+    loadMore,
+    cancel: () => pending?.abort(),
+    get pending() {
+      return !!pending;
+    },
+  };
 }

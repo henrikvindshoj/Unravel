@@ -1,8 +1,10 @@
+import { RequestFailure } from "./recovery.js";
 import { apiBase, checkPath, unsafe } from "../configuration/authentication.js";
 import {
   credentialScope,
   checkCredential,
   type CredentialProvider,
+  type CredentialScope,
   type AuthSettings,
 } from "./credentials.js";
 import { reservedKey, resolvePath } from "../configuration/path.js";
@@ -161,6 +163,7 @@ export function getCredentialScope(apis: APIs, api: string) {
 export function createRestConnector(
   apis: APIs,
   provider?: CredentialProvider,
+  onAuthenticationRequired?: (scope: CredentialScope) => void,
 ): Connector {
   const scope = structuredClone(apis);
   return {
@@ -176,12 +179,11 @@ export function createRestConnector(
       if ((api.connector ?? "rest") !== "rest")
         throw new TypeError("Expected a REST API.");
       let secret: string | undefined;
-      if (api.authentication.type !== "none") {
-        const destination = credentialScope(
-          name,
-          url.origin,
-          api.authentication,
-        );
+      const destination =
+        api.authentication.type === "none"
+          ? undefined
+          : credentialScope(name, url.origin, api.authentication);
+      if (destination) {
         try {
           secret = await provider?.(destination, signal);
         } catch {
@@ -189,7 +191,10 @@ export function createRestConnector(
           throw new Error("Credential provider failed.");
         }
         signal.throwIfAborted();
-        if (secret === undefined) throw new Error("API credential required.");
+        if (secret === undefined) {
+          onAuthenticationRequired?.(destination);
+          throw new RequestFailure("authentication");
+        }
         checkCredential(secret);
         const headers = new Headers(init.headers);
         headers.set(
@@ -203,7 +208,7 @@ export function createRestConnector(
         response = await fetch(url, { ...init, signal });
       } catch {
         signal.throwIfAborted();
-        throw new Error("REST request failed.");
+        throw new RequestFailure("network");
       }
       if (
         response.redirected ||
@@ -247,9 +252,12 @@ export function createRestConnector(
             return field;
           });
         } catch {
-          throw new Error("Invalid API JSON.");
+          throw new RequestFailure("malformed");
         }
       }
+      signal.throwIfAborted();
+      if (response.status === 401 && destination)
+        onAuthenticationRequired?.(destination);
       return {
         status: response.status,
         headers,

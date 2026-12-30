@@ -256,7 +256,7 @@ it("blocks aborted requests and returns safe errors for invalid responses", asyn
   expect(fetch).not.toHaveBeenCalled();
   await expect(
     rest.execute(request, new AbortController().signal),
-  ).rejects.toThrow("Invalid API JSON");
+  ).rejects.toMatchObject({ category: "malformed" });
   await expect(
     rest.execute(request, new AbortController().signal),
   ).resolves.toMatchObject({ status: 403, data: null });
