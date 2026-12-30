@@ -19,6 +19,10 @@ function canonical(data: unknown) {
       : value,
   );
 }
+// Files saved before refresh was available have the same offline routes.
+const legacyDemo = structuredClone(demo);
+for (const entity of Object.values(legacyDemo.entities))
+  Reflect.deleteProperty(entity, "refresh");
 async function readWorkspace(file: File) {
   if (file.size > workspaceByteLimit)
     throw new Error("Choose a workspace up to 16 MiB.");
@@ -27,7 +31,8 @@ async function readWorkspace(file: File) {
     Object.values(data.configuration.apis).some(
       (api) => api.connector === "mock",
     ) &&
-    canonical(data.configuration) !== canonical(demo)
+    canonical(data.configuration) !== canonical(demo) &&
+    canonical(data.configuration) !== canonical(legacyDemo)
   )
     throw new Error(
       "The offline connector requires the bundled banking configuration.",

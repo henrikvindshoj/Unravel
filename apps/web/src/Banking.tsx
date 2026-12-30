@@ -1,3 +1,4 @@
+import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { WorkspaceReview } from "./WorkspaceReview";
 import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
@@ -113,6 +114,7 @@ function BankingGraph({
     }
   }
   const [opening, setOpening] = useState(false);
+  const [refresh, setRefresh] = useState<RefreshScope>();
   const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, connector }] = useState(bankingPreview);
@@ -344,7 +346,8 @@ function BankingGraph({
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
-    if (opening || saving || loadingConfig || leaving !== undefined) return;
+    if (refresh || opening || saving || loadingConfig || leaving !== undefined)
+      return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
@@ -368,7 +371,7 @@ function BankingGraph({
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [opening, saving, loadingConfig, leaving]);
+  }, [refresh, opening, saving, loadingConfig, leaving]);
   return (
     <main
       className={css.shell}
@@ -413,6 +416,7 @@ function BankingGraph({
         onClick={() => search("")}
       />
       <EntityMenu
+        onRefresh={setRefresh}
         key={index}
         graph={graph}
         host={container}
@@ -421,6 +425,10 @@ function BankingGraph({
       />
       <header className={css.header}>
         <Workspace
+          onRefresh={() => {
+            close();
+            setRefresh("graph");
+          }}
           onHome={() => navigate("home")}
           onOpen={() => {
             close();
@@ -635,6 +643,10 @@ function BankingGraph({
       </nav>
       {selected && (
         <Inspector
+          onRefresh={(target) => {
+            inspect(undefined);
+            setRefresh(target);
+          }}
           graph={graph}
           selected={selected}
           config={demoConfig}
@@ -680,6 +692,14 @@ function BankingGraph({
             </button>
           </div>
         </dialog>
+      )}
+      {refresh && (
+        <RefreshDialog
+          graph={graph}
+          config={demoConfig}
+          scope={refresh}
+          onClose={() => setRefresh(undefined)}
+        />
       )}
       {opening && (
         <WorkspaceReview

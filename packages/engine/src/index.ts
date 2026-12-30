@@ -1,3 +1,13 @@
+import {
+  refreshRecords,
+  type RefreshTarget,
+  type RefreshOptions,
+} from "./connectors/refresh.js";
+export type {
+  RefreshTarget,
+  RefreshOptions,
+  RefreshResult,
+} from "./connectors/refresh.js";
 import { serializeWorkspace, type WorkspaceSnapshot } from "./workspace.js";
 export {
   serializeWorkspace,
@@ -126,6 +136,24 @@ export class Unravel {
     );
   }
 
+  refresh(
+    config: Configuration,
+    target?: RefreshTarget,
+    options: RefreshOptions = {},
+  ) {
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, this.#workspace.signal])
+      : this.#workspace.signal;
+    return refreshRecords(
+      this,
+      this.#graph,
+      config,
+      target,
+      signal,
+      options.onProgress,
+    );
+  }
+
   readonly #workspace = new AbortController();
 
   createResultBatch(
@@ -199,6 +227,8 @@ export class Unravel {
   }
   get graph(): Omit<
     GraphSession,
+    | "revision"
+    | "commitRefresh"
     | "historyToken"
     | "dispose"
     | "on"

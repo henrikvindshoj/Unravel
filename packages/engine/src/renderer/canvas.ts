@@ -372,8 +372,14 @@ export class CanvasRenderer {
       this.#effects.discover(key, this.#scene);
   }
   invalidate(event?: GraphEvents["graphChanged"]) {
-    this.#restore = event?.restoredLayout;
     this.#cancelDrag();
+    // Data-only edits and their replay keep the existing world coordinates.
+    const dataOnly = event && !event.added.length && !event.removed.length;
+    this.#restore =
+      event?.restoredLayout ??
+      (dataOnly
+        ? (this.#restore ?? this.#scene?.placements(this.#nodes))
+        : undefined);
     if (event && this.#scene && !this.#skipEffects)
       this.#effects.change(event, this.#scene, this.#window.performance.now());
     this.#dirty = true;

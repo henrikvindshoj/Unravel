@@ -318,7 +318,14 @@ export class GraphSession {
     return this.#step("redo");
   }
 
-  #commit(edits: readonly GraphEdit[]) {
+  get revision() {
+    return this.#transaction;
+  }
+  commitRefresh(edits: readonly GraphEdit[]) {
+    this.#active();
+    this.#commit(edits, true);
+  }
+  #commit(edits: readonly GraphEdit[], requireUndo = false) {
     const changes: Delta[] = [];
     let first: ReturnType<typeof apply>;
     let oversized = false;
@@ -341,6 +348,7 @@ export class GraphSession {
         const layout = removed ? this.captureLayout?.() : undefined;
         oversized = this.#history.push(
           layout ? { changes, layout } : { changes },
+          requireUndo,
         );
       }
     } catch (error) {

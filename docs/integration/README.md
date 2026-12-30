@@ -342,3 +342,9 @@ Serialization leaves history intact. The web app calls `engine.graph.markClean()
 Call `parseWorkspace(json, connectorNames)` before changing the current session. REST is available by default. Supply only additional connector names your host implements. The parser checks the version, schema, configuration references, record IDs, graph keys, endpoints, layout and size limits. It throws on failure and sends no requests.
 
 After confirmation, pass the returned object as `workspace` to a new `Unravel` instance. Use its embedded configuration for the display and connector definitions. Enable physics in the display to support pause and resume. Call `initialize()` to render the saved camera and layout. Start with fresh credentials and dispose the replaced instance to cancel pending work.
+
+## Refresh records
+
+Call `await engine.refresh(config, key)` for a typed entity key or a relationship key with endpoints. Use `await engine.refresh(config, undefined, { signal, onProgress })` for the whole graph. The callback receives the completed count and total. Up to four requests run concurrently. Results follow graph order and identify updated, unchanged, skipped, missing and failed records.
+
+Changes commit together once the requests finish. Cancellation, disposal, a concurrent graph edit or insufficient undo capacity prevents the commit. Undo and redo replay the stored data locally. A refresh with no changes leaves history untouched.
