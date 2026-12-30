@@ -1,3 +1,8 @@
+import {
+  interpolateRecord,
+  resolveFields,
+  type PropertyConfig,
+} from "../configuration/text.js";
 import type { Entity } from "../core/graph.js";
 import type { Point } from "./viewport.js";
 
@@ -7,39 +12,10 @@ export interface CardConfig {
   subtitle?: string;
   color: string;
   icon: string;
-  properties: readonly {
-    field: string;
-    label: string;
-    card: boolean;
-    details: boolean;
-  }[];
-}
-
-function read(record: unknown, path: string): string {
-  let value = record;
-  for (const part of path.split(".")) {
-    if (
-      !value ||
-      typeof value !== "object" ||
-      !Object.hasOwn(value, part) ||
-      ["__proto__", "prototype", "constructor"].includes(part)
-    )
-      return "";
-    value = (value as Record<string, unknown>)[part];
-  }
-  return typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean"
-    ? String(value)
-    : "";
+  properties: readonly PropertyConfig[];
 }
 
 export const cardRadius = 14;
-export function interpolateRecord(record: unknown, text: string) {
-  return text.replace(/{{\s*([\w.-]+)\s*}}/g, (_, path: string) =>
-    read(record, path),
-  );
-}
 export function describeCard(entity: Entity, config: CardConfig) {
   const interpolate = (text: string) => interpolateRecord(entity.record, text);
   return {
@@ -49,9 +25,7 @@ export function describeCard(entity: Entity, config: CardConfig) {
     subtitle: interpolate(config.subtitle ?? "").trim(),
     icon: config.icon,
     color: /^#[0-9a-f]{6}$/i.test(config.color) ? config.color : "#69e0c3",
-    fields: config.properties
-      .filter((p) => p.card || p.details)
-      .map((p) => ({ ...p, value: read(entity.record, p.field) || "—" })),
+    fields: resolveFields(entity.record, config.properties),
   };
 }
 export type CardDescription = ReturnType<typeof describeCard>;
@@ -84,7 +58,9 @@ export function measureCard(card: CardDescription, measure: Measure) {
   const fields = card.fields.filter((p) => p.card);
   const header = card.subtitle ? 86 : 66;
   const limit = Math.floor((220 - header - 18) / 23);
-  const visible = fields.slice(0, limit);
+  const visible = fields
+    .slice(0, limit)
+    .map((f) => ({ ...f, value: f.value || "—" }));
   const width = Math.min(
     280,
     Math.ceil(

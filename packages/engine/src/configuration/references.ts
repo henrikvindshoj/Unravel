@@ -1,4 +1,4 @@
-import { member } from "./path.js";
+import { member, reservedKey, validSegment } from "./path.js";
 import type { ConfigurationError } from "./validate.js";
 
 // Only the fields consumed after the schema check.
@@ -7,9 +7,18 @@ interface Request {
   endpoint: string;
   label?: string;
   body?: Record<string, unknown>;
+  resultsPath?: string;
+  totalPath?: string;
+  pagination?: { cursorPath?: string; nextPath?: string };
   map: {
-    entities: Record<string, { type: string }>;
-    links?: { type: string; from: string; to: string }[];
+    entities: Record<string, { type: string; path?: string }>;
+    links?: {
+      type: string;
+      from: string;
+      to: string;
+      id: string;
+      path?: string;
+    }[];
   };
 }
 export interface Configuration {
@@ -17,6 +26,8 @@ export interface Configuration {
   entities: Record<
     string,
     {
+      id: string;
+      properties: { field: string }[];
       title: string;
       subtitle?: string;
       actions?: Record<string, Request>;
@@ -24,12 +35,14 @@ export interface Configuration {
       refresh?: Request;
     }
   >;
-  relationships: Record<string, { label: string; refresh?: Request }>;
+  relationships: Record<
+    string,
+    { properties?: { field: string }[]; label: string; refresh?: Request }
+  >;
   search: Request[];
 }
 
 type Scope = "search" | "entity" | "relationship";
-const reserved = new Set(["__proto__", "constructor", "prototype"]);
 function validTemplate(text: string, scope: Scope) {
   const tokens = text.split(/({{|}})/);
   // Literal, opening braces, field, closing braces, literal, ...
@@ -47,10 +60,7 @@ function validTemplate(text: string, scope: Scope) {
       if (field !== "query") return false;
     } else {
       const segments = field.split(".");
-      if (
-        segments[0] === "query" ||
-        segments.some((part) => !/^[\w-]+$/.test(part) || reserved.has(part))
-      )
+      if (segments[0] === "query" || !segments.every(validSegment))
         return false;
     }
   }
@@ -84,6 +94,18 @@ export function checkReferences(
           ".",
       });
   }
+  function fieldPath(path: string, field: string) {
+    if (!field.split(".").every(validSegment))
+      errors.push({
+        path,
+        message: "Field paths cannot contain prototype keys.",
+      });
+  }
+  function properties(path: string, fields: { field: string }[]) {
+    fields.forEach((p, i) =>
+      fieldPath(path + ".properties[" + i + "].field", p.field),
+    );
+  }
   function template(path: string, text: string, scope: Scope) {
     if (!validTemplate(text, scope))
       errors.push({
@@ -108,7 +130,7 @@ export function checkReferences(
           const childPath =
             item.path +
             (Array.isArray(item.value) ? "[" + key + "]" : member(key));
-          if (reserved.has(key) || key.includes("{{") || key.includes("}}"))
+          if (reservedKey(key) || key.includes("{{") || key.includes("}}"))
             errors.push({
               path: childPath,
               message: "Use a literal, non-reserved JSON key.",
@@ -121,19 +143,25 @@ export function checkReferences(
   function request(path: string, req: Request, scope: Scope) {
     reference(path + ".api", req.api, "API", apis);
     template(path + ".endpoint", req.endpoint, scope);
+    for (const key of ["resultsPath", "totalPath"] as const) {
+      if (req[key]) fieldPath(path + "." + key, req[key]);
+    }
+    for (const key of ["cursorPath", "nextPath"] as const) {
+      if (req.pagination?.[key])
+        fieldPath(path + ".pagination." + key, req.pagination[key]);
+    }
     if (req.body) body(path + ".body", req.body, scope);
     const aliases = Object.keys(req.map.entities);
     if (scope === "entity") aliases.push("$source");
     for (const [name, entry] of Object.entries(req.map.entities)) {
-      reference(
-        path + ".map.entities" + member(name) + ".type",
-        entry.type,
-        "entity type",
-        entities,
-      );
+      const base = path + ".map.entities" + member(name);
+      if (entry.path) fieldPath(base + ".path", entry.path);
+      reference(base + ".type", entry.type, "entity type", entities);
     }
     req.map.links?.forEach((link, i) => {
       const base = path + ".map.links[" + i + "]";
+      fieldPath(base + ".id", link.id);
+      if (link.path) fieldPath(base + ".path", link.path);
       reference(base + ".type", link.type, "relationship type", relationships);
       for (const end of ["from", "to"] as const)
         reference(base + "." + end, link[end], "endpoint", aliases);
@@ -159,6 +187,8 @@ export function checkReferences(
   );
   for (const [name, entity] of Object.entries(config.entities)) {
     const path = "$.entities" + member(name);
+    fieldPath(path + ".id", entity.id);
+    properties(path, entity.properties);
     template(path + ".title", entity.title, "entity");
     if (entity.subtitle)
       template(path + ".subtitle", entity.subtitle, "entity");
@@ -177,6 +207,7 @@ export function checkReferences(
   }
   for (const [name, relationship] of Object.entries(config.relationships)) {
     const path = "$.relationships" + member(name);
+    properties(path, relationship.properties ?? []);
     template(path + ".label", relationship.label, "relationship");
     if (relationship.refresh)
       request(path + ".refresh", relationship.refresh, "relationship");

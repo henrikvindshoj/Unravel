@@ -1,15 +1,23 @@
 import { identity, midpoint, hitsCurve, type Route } from "./routes.js";
 import type { Relationship, RelationshipKey } from "../core/graph.js";
 import type { Point, Size } from "./viewport.js";
-import { cardRadius, interpolateRecord } from "./card.js";
+import {
+  interpolateRecord,
+  resolveFields,
+  type PropertyConfig,
+  type TextField,
+} from "../configuration/text.js";
+import { cardRadius } from "./card.js";
 
 export interface RelationshipConfig {
+  properties?: readonly PropertyConfig[];
   label?: string;
   directed?: boolean;
   style?: "solid" | "dashed";
   color?: string;
 }
 export interface RelationshipDescription extends RelationshipKey {
+  fields: TextField[];
   label: string;
   directed: boolean;
 }
@@ -73,8 +81,22 @@ function geometry(a: CardBounds, b: CardBounds, { loop, lane }: Route) {
   return { from, to, control };
 }
 
-export function measureRelationship(
+export function describeRelationship(
   link: Relationship,
+  config: RelationshipConfig,
+): RelationshipDescription {
+  return {
+    key: link.key,
+    from: link.from,
+    to: link.to,
+    label: interpolateRecord(link.record, config.label ?? "").trim(),
+    directed: config.directed ?? false,
+    fields: resolveFields(link.record, config.properties ?? []),
+  };
+}
+
+export function measureRelationship(
+  link: Relationship | RelationshipDescription,
   a: CardBounds,
   b: CardBounds,
   config: RelationshipConfig,
@@ -88,15 +110,9 @@ export function measureRelationship(
   const length = Math.hypot(to.x - tangent.x, to.y - tangent.y);
   const ux = (to.x - tangent.x) / length,
     uy = (to.y - tangent.y) / length;
-  const label = interpolateRecord(link.record, config.label ?? "").trim();
-  const directed = config.directed ?? false;
-  const description: RelationshipDescription = {
-    key: link.key,
-    from: link.from,
-    to: link.to,
-    label,
-    directed,
-  };
+  const description =
+    "record" in link ? describeRelationship(link, config) : link;
+  const { label, directed } = description;
   const arrow = directed ? Math.min(10, length * 0.4) : 0;
   const width = label ? measure(label) + 12 : 0;
   const middle = midpoint(from, to);

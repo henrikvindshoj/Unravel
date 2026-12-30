@@ -3,6 +3,7 @@ import type { Layout } from "../layout/force.js";
 import { identity, routeRelationships } from "./routes.js";
 import {
   measureRelationship,
+  describeRelationship,
   drawRelationships,
   hitsLabel,
   hitsPath,
@@ -127,10 +128,11 @@ export class CardScene {
       const config = Object.hasOwn(styles, link.key.type)
         ? styles[link.key.type]
         : undefined;
+      const description = describeRelationship(link, config ?? {});
       let width: number | undefined;
       this.#project.push(() =>
         measureRelationship(
-          link,
+          description,
           from,
           to,
           config ?? {},
