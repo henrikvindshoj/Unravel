@@ -63,3 +63,27 @@ The [generator](../tests/performance/graph.ts) accepts `mvp` or `exploratory` an
 The [seed 42 baseline](fixture-baseline.json) records the source revision, Node version, hardware, platform, raw times, UTF-8 byte counts and SHA-256 fingerprints. Each size runs three warmups and five measured iterations. Timings use performance.now() and exclude hashing and file output. The tests compare the graph fingerprints and check the report structure without timing thresholds. Keep the report and table together when intentionally changing the dataset.
 
 These figures cover fixture preparation only. Browser rendering, physics, frame times and memory remain separate release benchmarks. Run `pnpm test tests/performance` for the focused regression suite.
+
+## GitHub domain check
+
+Run `pnpm test tests/github.test.ts` offline. The [repository search](../tests/fixtures/github/repositories.json) and [issue list](../tests/fixtures/github/issues.json) fixtures preserve a subset of the documented response shapes with fictional values. The test uses [github.json](../configurations/github.json) and the public engine exports. Search returns an envelope with `items`. The [issues endpoint](https://docs.github.com/en/rest/issues/issues#list-repository-issues) returns an array that can include pull requests. The mapping retains the `pull_request` field on the issue record.
+
+Expect four entities and four directed links. The repository and author deliberately share a numeric ID. Their types keep them separate. Both results share an author, and replaying a row adds no duplicate links. A null user invalidates the batch because the opened link requires an author.
+
+### Optional live response check
+
+Run these two read-only requests manually, outside CI, if you want to compare public response shapes. They contact GitHub directly without credentials. They do not exercise an Unravel REST connector or change the banking preview.
+
+```sh
+curl -q -i 'https://api.github.com/search/repositories?q=repo%3Amicrosoft%2Fvscode&per_page=1'
+```
+
+Check that the first item has a numeric `id`, `owner.login` of `microsoft` and `name` of `vscode`. Use those two text fields for the configured issues path.
+
+```sh
+curl -q -i 'https://api.github.com/repos/microsoft/vscode/issues?page=1&per_page=20'
+```
+
+Look for numeric `id` and `number`, a title, and nested `user.id` and `user.login` on a populated row. Record only whether the shapes match. Keep live data out of fixtures and logs.
+
+Unauthenticated [search](https://docs.github.com/en/rest/search/search#rate-limit) allows up to 10 requests per minute. The [core limit](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) is 60 requests per hour per IP. Inspect each response's `x-ratelimit-resource` and `x-ratelimit-remaining`. Stop on 403 or 429. Respect `retry-after` in seconds or wait until `x-ratelimit-reset` (Unix seconds) when the quota is exhausted. Do not retry automatically.

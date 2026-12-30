@@ -1,0 +1,13 @@
+{
+  "total_count": 1,
+  "incomplete_results": false,
+  "items": [
+    {
+      "id": 101,
+      "name": "atlas",
+      "full_name": "example-lab/atlas",
+      "owner": { "id": 18, "login": "example-lab" },
+      "description": "A fictional map editor"
+    }
+  ]
+}
