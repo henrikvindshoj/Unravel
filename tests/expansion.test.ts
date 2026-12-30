@@ -1,0 +1,95 @@
+import { expect, it, vi } from "vitest";
+import { Unravel, type Configuration } from "../packages/engine/src/index";
+import { bankingPreview, configuration } from "../apps/web/src/demo/preview";
+
+const preview = bankingPreview();
+const parent = { type: "customer", id: "U101" };
+const config = configuration as Configuration;
+function setup() {
+  const engine = new Unravel({ container: {} as HTMLElement });
+  const connector = preview.connector();
+  const calls = vi.spyOn(connector, "execute");
+  engine.registerConnector("mock", connector);
+  for (const entity of preview.views[0]!.entities)
+    if (entity.key.type === "customer") engine.graph.upsertEntity(entity);
+  const payments = engine.expansion(config, parent, "payments");
+  return { engine, payments, calls };
+}
+
+it("resumes the original action after following a payment and replays one page without requests", async () => {
+  const { engine, payments, calls } = setup();
+  await payments.loadMore();
+  expect(payments.progress).toEqual({ loaded: 10, total: 17, hasMore: true });
+  expect(
+    engine.expansion(config, { ...parent, id: "U103" }, "payments").progress,
+  ).toBeUndefined();
+  expect(engine.expansion(config, parent, "accounts").progress).toBeUndefined();
+  await engine
+    .expansion(config, { type: "payment", id: "P401" }, "customer")
+    .loadMore();
+  expect(engine.graph.getEntity({ ...parent, id: "U102" })).toBeDefined();
+  const first = engine.graph.snapshot();
+  expect(engine.expansion(config, { ...parent }, "payments")).toBe(payments);
+  await payments.loadMore();
+  const both = engine.graph.snapshot();
+  expect(both.relationships).toHaveLength(18);
+  expect(both.entities).toHaveLength(20);
+  calls.mockClear();
+  engine.undo();
+  expect(engine.graph.snapshot()).toEqual(first);
+  expect(payments.progress?.loaded).toBe(10);
+  engine.redo();
+  expect(engine.graph.snapshot()).toEqual(both);
+  expect(payments.progress?.hasMore).toBe(false);
+  expect(calls).not.toHaveBeenCalled();
+  engine.undo();
+  await payments.loadMore();
+  expect(engine.graph.snapshot()).toEqual(both);
+  expect(engine.redo()).toBe(false);
+});
+
+it("retries malformed results, rejects concurrent loads and retires a removed parent", async () => {
+  const { engine, payments, calls } = setup();
+  calls.mockResolvedValueOnce({ status: 200, data: [{}] });
+  await expect(payments.loadMore()).rejects.toThrow();
+  expect(payments.progress).toBeUndefined();
+  const pending = payments.loadMore();
+  await expect(payments.loadMore()).rejects.toThrow();
+  await pending;
+  expect(payments.progress?.loaded).toBe(10);
+  const second = payments.loadMore();
+  engine.graph.removeEntity(parent);
+  engine.undo();
+  await expect(second).rejects.toMatchObject({ name: "AbortError" });
+  expect(engine.expansion(config, parent, "payments").progress).toBeUndefined();
+  expect(engine.graph.snapshot().relationships).toHaveLength(10);
+});
+
+it("can cancel before commit and rediscover a page without adding history", async () => {
+  const { engine, payments } = setup();
+  const request = payments.loadMore();
+  payments.cancel();
+  await expect(request).rejects.toMatchObject({ name: "AbortError" });
+  expect(payments.progress).toBeUndefined();
+  await payments.loadMore();
+  const rediscover = engine.expansion(
+    structuredClone(config),
+    parent,
+    "payments",
+  );
+  expect(await rediscover.loadMore()).toBe(0);
+  engine.undo();
+  expect(engine.graph.snapshot().relationships).toHaveLength(0);
+  expect(payments.progress).toBeUndefined();
+});
+
+it("can explicitly reload a completed action after removing a payment", async () => {
+  const { engine, payments } = setup();
+  await payments.loadMore();
+  await payments.loadMore();
+  engine.graph.removeEntity({ type: "payment", id: "P401" });
+  expect(await payments.loadMore({ restart: true })).toBe(2);
+  expect(payments.progress?.loaded).toBe(10);
+  engine.undo();
+  expect(payments.progress?.loaded).toBe(17);
+});

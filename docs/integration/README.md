@@ -216,6 +216,14 @@ Call `await engine.loadEntityDetails(config, entity, trigger, options)` with a v
 
 The engine supplies the source record as request variables and requires a single result row mapping to the same typed ID. Successful detail fields override top-level source fields in a returned entity. No graph changes or response caching occur in the method. Keep the original on error. For additions, include the returned entity or original fallback in the same graph batch as its links. For inspection, retain the projection only until the inspector closes. Cancel pending work on dismissal.
 
+## Expand a record
+
+Call `engine.expansion(config, { type: "customer", id: "U101" }, "payments")` with the validated configuration, a graph key and a configured action name. Reuse the same configuration object across views. Opening a menu or reading `progress` sends no request.
+
+On explicit activation, call `await session.loadMore()` on the returned session. It returns the number of graph edits. Read `session.progress` for the loaded row count, optional total and `hasMore`. Use `session.cancel()` to interrupt a pending request and retry the same page. Once complete, an explicit `session.loadMore({ restart: true })` begins again at the first page.
+
+Each changed page commits its new entities and links together. Undo and redo restore progress on the active parent without fetching. Removing or replacing the parent retires the session. Progress belongs to the current workspace and is excluded from saved graph data.
+
 ## Planned integration API
 
 These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.

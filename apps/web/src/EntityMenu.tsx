@@ -15,7 +15,7 @@ import {
 import { Expansion } from "./Expansion";
 import css from "./App.module.css";
 
-type Action = Configuration["search"][number] & { label: string };
+type Action = Configuration["search"][number] & { name: string; label: string };
 type Target = {
   x: number;
   y: number;
@@ -45,7 +45,7 @@ export function commonActions(
   const type = keys[0]?.type;
   if (!type || keys.some((k) => k.type !== type)) return [];
   return Object.entries(config.entities[type]?.actions ?? {}).map(
-    ([name, action]) => ({ ...action, label: action.label ?? name }),
+    ([name, action]) => ({ ...action, name, label: action.label ?? name }),
   );
 }
 
@@ -186,7 +186,8 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
             graph={graph}
             source={panel.card.key}
             config={config}
-            action={panel.action}
+            name={panel.action.name}
+            label={panel.action.label}
             start
           />
         ) : (
@@ -245,12 +246,18 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
       standard("Inspect details", () =>
         onInspect ? onInspect(card) : display({ card }),
       );
-    for (const action of actions)
+    for (const action of actions) {
+      const page = multiple
+        ? undefined
+        : engine.expansion(config, card.key, action.name).progress;
       items.push({
-        label: action.label,
+        label:
+          (page ? (page.hasMore ? "Load more · " : "Reload · ") : "") +
+          action.label,
         choose: multiple,
         run: () => (multiple ? choose(action) : execute(action, card)),
       });
+    }
     if (pinned < keys.length)
       standard("Pin selection", () => engine.pinSelected(), true);
     if (pinned)
