@@ -50,7 +50,10 @@
           "api": "demo",
           "endpoint": "/customers/{{id}}/payments",
           "label": "Outgoing payments",
-          "pagination": { "type": "local", "size": 10 },
+          "pagination": {
+            "type": "local",
+            "size": 10
+          },
           "map": {
             "entities": {
               "payment": {
@@ -157,6 +160,17 @@
             }
           }
         }
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "customer"
+            }
+          }
+        }
       }
     },
     "device": {
@@ -192,6 +206,17 @@
             }
           }
         }
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "device"
+            }
+          }
+        }
       }
     },
     "address": {
@@ -218,6 +243,17 @@
               "result": {
                 "type": "address"
               }
+            }
+          }
+        }
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "address"
             }
           }
         }
@@ -311,6 +347,17 @@
               "result": {
                 "type": "company"
               }
+            }
+          }
+        }
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "company"
             }
           }
         }
@@ -408,6 +455,17 @@
           }
         },
         "policy": "manual"
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "payment"
+            }
+          }
+        }
       }
     },
     "account": {
@@ -468,6 +526,17 @@
           }
         },
         "policy": "add"
+      },
+      "refresh": {
+        "api": "demo",
+        "endpoint": "/records/{{id}}",
+        "map": {
+          "entities": {
+            "result": {
+              "type": "account"
+            }
+          }
+        }
       }
     }
   },

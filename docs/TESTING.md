@@ -133,3 +133,7 @@ Run `pnpm test tests/adapters.test.ts` to check headless use, independent replac
 Run `pnpm test:browser tests/browser/workspace.spec.ts` after building. In the banking preview, move a card, pan, then open **Unravel → Save workspace**. Compare [dark](images/save-dark.png) and [light](images/save-light.png). Check the downloaded file offline and review its summary from the home screen. The configured workspace test checks that synthetic session credentials stay out of the download. The engine tests in `tests/workspace.test.ts` validate the file schema, round trip records and layout, and cover invalid graphs and file size limits.
 
 Try **Unravel → Open workspace** after editing the graph. Compare the [dark](images/open-dark.png) and [light](images/open-light.png) dialogs. Verify that a broken file disables replacement and that closing preserves redo. Confirm a valid replacement offline and save again. The two files should match except for the timestamp. Check that the first edit can be undone back to the restored graph.
+
+## Refresh
+
+Run `pnpm test:browser tests/browser/refresh.spec.ts` after building. Compare the [request review](images/refresh-dark.png) and [results](images/refresh-light.png) in Shared device. Verify that a pinned card and its neighbours keep their coordinates through refresh, undo and redo. The restored REST case cancels an incomplete batch before testing a mix of successful, missing and failed responses. Engine coverage in `tests/refresh.test.ts` includes endpoint matching, stale revisions and undo capacity.

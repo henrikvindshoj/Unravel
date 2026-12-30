@@ -6,6 +6,7 @@ import {
   type Entity,
   type GraphKey,
   type Inspection,
+  type RefreshTarget,
   type TextField,
   type Unravel,
 } from "@unravel/engine";
@@ -127,6 +128,7 @@ function Data({
 }
 
 type Props = {
+  onRefresh: (target: RefreshTarget) => void;
   graph: RefObject<Unravel | null>;
   config: Configuration;
   selected: Inspection;
@@ -206,6 +208,17 @@ export function Inspector(props: Props) {
         </>
       ) : (
         <RecordInspector {...props} card={selected} />
+      )}
+      {((link && config.relationships[selected.key.type]?.refresh) ||
+        (!link &&
+          config.entities[selected.key.type]?.refresh &&
+          engine.graph.getEntity(selected.key))) && (
+        <button
+          className={css.loadDetails}
+          onClick={() => props.onRefresh(link ? selected : selected.key)}
+        >
+          Refresh record
+        </button>
       )}
     </aside>
   );

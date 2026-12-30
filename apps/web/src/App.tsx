@@ -1,3 +1,4 @@
+import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
 import { EntityMenu, type OpenMenu } from "./EntityMenu";
@@ -57,6 +58,7 @@ export function App({ banking = false }: { banking?: boolean }) {
     if (!demo && banking)
       window.history.replaceState(null, "", location.pathname);
   }
+  const [refresh, setRefresh] = useState<RefreshScope>();
   const [saving, setSaving] = useState(false);
   const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -171,6 +173,10 @@ export function App({ banking = false }: { banking?: boolean }) {
           />
           {selected && (
             <Inspector
+              onRefresh={(target) => {
+                inspect(undefined);
+                setRefresh(target);
+              }}
               graph={graph}
               config={active}
               selected={selected}
@@ -182,6 +188,7 @@ export function App({ banking = false }: { banking?: boolean }) {
             />
           )}
           <EntityMenu
+            onRefresh={setRefresh}
             key={generation}
             graph={graph}
             host={container}
@@ -260,6 +267,9 @@ export function App({ banking = false }: { banking?: boolean }) {
             Use Search to query the configured APIs. Select records to add them
             to the graph. Reloading the page clears this configuration.
           </p>
+          <button className={ui.open} onClick={() => setRefresh("graph")}>
+            Refresh graph
+          </button>
           <div className={ui.actions}>
             <a href="./">Back to home</a>
             <button onClick={() => review(true)}>Open workspace</button>
@@ -304,6 +314,14 @@ export function App({ banking = false }: { banking?: boolean }) {
             <a href="./vanilla.html">Plain TypeScript example</a>
           </div>
         </section>
+      )}
+      {refresh && active && (
+        <RefreshDialog
+          graph={graph}
+          config={active}
+          scope={refresh}
+          onClose={() => setRefresh(undefined)}
+        />
       )}
       {saving && active && (
         <SaveWorkspace

@@ -35,6 +35,8 @@ To try recovery offline, open `?banking&recovery=slow`, search for **Payment** a
 
 The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unravel** menu with Enter, use the arrow keys to select an action and press Escape to return. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
 
+Right-click Henrik in **Shared device** and choose **Refresh record**, or choose **Unravel → Refresh graph** for all records on the canvas. In a configured workspace, use **Settings → Refresh graph**. Review the destinations before selecting **Refresh now**. The offline demo retrieves seven records and skips six connections without refresh mappings. Missing and failed records keep their saved values. Cancel while requests are running to discard pending updates. Undo reverses all changes together.
+
 Each scenario opens with two graph additions. Use the curved arrows at the top right or **Cmd/Ctrl+Z** and **Cmd/Ctrl+Shift+Z** to undo and redo. In **Shared device**, undo once to keep just the two customers and their shared MacBook. Redo restores the accounts, addresses and links offline. Switching scenarios starts a fresh history.
 
 Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.

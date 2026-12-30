@@ -35,6 +35,7 @@ type Item = {
 };
 export type OpenMenu = (request: ContextRequest) => void;
 type Props = {
+  onRefresh: (key: GraphKey) => void;
   ref: RefObject<OpenMenu | null>;
   graph: RefObject<Unravel | null>;
   host: RefObject<HTMLDivElement | null>;
@@ -52,7 +53,7 @@ export function commonActions(
   );
 }
 
-export function EntityMenu({ ref, graph, host, config }: Props) {
+export function EntityMenu({ onRefresh, ref, graph, host, config }: Props) {
   const [target, show] = useState<Target>();
   const [choice, choose] = useState<Action>();
   const [panel, display] = useState<{
@@ -242,6 +243,8 @@ export function EntityMenu({ ref, graph, host, config }: Props) {
         run: () => (multiple ? choose(action) : execute(action, card)),
       });
     }
+    if (!multiple && config.entities[card.key.type]?.refresh)
+      standard("Refresh record", () => onRefresh(card.key));
     if (pinned < keys.length)
       standard("Pin selection", () => engine.pinSelected(), true);
     if (pinned)

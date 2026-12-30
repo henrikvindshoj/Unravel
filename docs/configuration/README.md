@@ -77,7 +77,9 @@ Set `entities.<type>.details.request` to retrieve supplemental fields for one ty
 
 Inspection and manual results last only for the open inspector. Additions include the resolved fields in the graph record, so undo and redo need no further request. On failure, existing fields remain visible and the user can retry.
 
-Refresh uses the explicit refresh request in the record context. Report unsupported refresh rather than silently fetching adjacent records.
+Declare a `refresh` request on each entity or relationship type you want to update. See the customer definition in [banking.json](../../configurations/banking.json). Template variables come from the stored record. Supply a complete replacement record in a single result row. The mapped type and ID must match. Connections also require matching typed endpoints in the same direction. Other mapped records are ignored.
+
+A 404, 410 or empty result marks the record missing. Mismatched identities, multiple results and request failures leave existing data intact. Records without a refresh mapping are skipped. The banking demo uses its local records for all six entity types and accepts older demo files that predate refresh mappings.
 
 ## Pagination
 
