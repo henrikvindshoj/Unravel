@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type RefObject,
@@ -8,6 +9,7 @@ import {
 import {
   describeCard,
   type Configuration,
+  type ContextRequest,
   type Unravel,
   type GraphKey,
   type CardDescription,
@@ -31,12 +33,12 @@ type Item = {
   divider?: boolean;
   danger?: boolean;
 };
+export type OpenMenu = (request: ContextRequest) => void;
 type Props = {
+  ref: RefObject<OpenMenu | null>;
   graph: RefObject<Unravel | null>;
   host: RefObject<HTMLDivElement | null>;
   config: Configuration;
-  onOpen: () => void;
-  onInspect: (card: CardDescription) => void;
 };
 
 export function commonActions(
@@ -50,7 +52,7 @@ export function commonActions(
   );
 }
 
-export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
+export function EntityMenu({ ref, graph, host, config }: Props) {
   const [target, show] = useState<Target>();
   const [choice, choose] = useState<Action>();
   const [panel, display] = useState<{
@@ -73,55 +75,21 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
     const entity = graph.current?.graph.getEntity(key);
     if (entity) return describeCard(entity, config.entities[key.type]!);
   }
-  useEffect(() => {
-    const node = host.current!;
-    function open(card: CardDescription, x: number, y: number) {
-      const engine = graph.current!;
-      if (!engine.graph.getEntity(card.key)) return;
-      const keys = engine.graph.selection();
-      if (!keys.some((k) => k.type === card.key.type && k.id === card.key.id))
-        engine.graph.select([card.key]);
-      onOpen();
-      choose(undefined);
-      display(undefined);
-      show({
-        card,
-        x,
-        y,
-        keys: engine.graph.selection(),
-        pinned: engine.selectedCards.filter((c) => c.pinned).length,
-      });
-    }
-    function context(e: MouseEvent) {
-      const rect = node.getBoundingClientRect();
-      const card = graph.current?.cardAt({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      });
-      if (!card) return;
-      e.preventDefault();
-      node.title = "";
-      open(card, e.clientX, e.clientY);
-    }
-    function keyboard(e: KeyboardEvent) {
-      if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
-      const engine = graph.current;
-      const last = engine?.selectedCards.at(-1);
-      if (!engine || !last) return;
-      const card = cardFor(last.key);
-      if (!card) return;
-      e.preventDefault();
-      const point = engine.worldToScreen(last);
-      const rect = node.getBoundingClientRect();
-      open(card, point.x + rect.left, point.y + rect.top);
-    }
-    node.addEventListener("contextmenu", context);
-    node.addEventListener("keydown", keyboard);
-    return () => {
-      node.removeEventListener("contextmenu", context);
-      node.removeEventListener("keydown", keyboard);
-    };
-  }, [host, graph, config, onOpen]);
+  useImperativeHandle(
+    ref,
+    () =>
+      ({ card, clientPoint, selection }) => {
+        choose(undefined);
+        display(undefined);
+        show({
+          card,
+          ...clientPoint,
+          keys: selection,
+          pinned: graph.current!.selectedCards.filter((c) => c.pinned).length,
+        });
+      },
+    [graph],
+  );
 
   useLayoutEffect(() => {
     if (!target) return;
@@ -260,7 +228,8 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
         });
     }
   } else {
-    if (!multiple) standard("Inspect details", () => onInspect(card));
+    if (!multiple)
+      standard("Inspect details", () => engine.ui.details(card, "menu"));
     for (const action of actions) {
       const page = multiple
         ? undefined

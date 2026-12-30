@@ -123,3 +123,7 @@ Run `pnpm test:browser tests/browser/inspector.spec.ts` against the built app. T
 ## Discovery and graph changes
 
 Run `pnpm test tests/motion.test.ts tests/events.test.ts tests/expansion.test.ts` for fade timing, interrupted removals, parallel links, event ordering and request counts. Run `pnpm test:browser tests/browser/discovery.spec.ts` after building to exercise the offline address example with and without reduced motion. Check the [dark](images/discovery-dark.png) and [light](images/discovery-light.png) highlights. Only the new link should stand out, and undo and redo should leave it unhighlighted.
+
+## Host adapters
+
+Run `pnpm test tests/adapters.test.ts` to check headless use, independent replacement, signal cancellation, input isolation and disposal. After building, run `pnpm test:browser tests/browser/adapters.spec.ts` to check the React search shortcut and the plain TypeScript example at `vanilla.html?adapters`. Compare the [dark](images/adapters-dark.png) and [light](images/adapters-light.png) versions. Confirm a change in one graph leaves the other graph’s selection, output and undo state intact.

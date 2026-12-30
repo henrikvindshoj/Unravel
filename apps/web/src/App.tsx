@@ -1,5 +1,5 @@
 import { Inspector, type Inspection } from "./Inspector";
-import { EntityMenu } from "./EntityMenu";
+import { EntityMenu, type OpenMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { WorkspaceReview } from "./WorkspaceReview";
 import { Banking } from "./Banking";
@@ -43,12 +43,31 @@ export function App({ banking = false }: { banking?: boolean }) {
   const [loading, setLoading] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
+  const menu = useRef<OpenMenu | null>(null);
   const [theme, setTheme] = useState<Theme>("dark");
   const dark = theme === "dark";
   useEffect(() => {
     if (!active || !container.current) return;
     const instance = new Unravel({
       container: container.current,
+      adapters: {
+        search: ({ query }) => {
+          inspect(undefined);
+          change(query);
+          input.current?.focus();
+        },
+        contextMenu: (request) => {
+          inspect(undefined);
+          change("");
+          showSettings(false);
+          menu.current?.(request);
+        },
+        details: ({ target }) => {
+          change("");
+          showSettings(false);
+          inspect(target);
+        },
+      },
       navigation: {},
       display: { cards: active.entities, relationships: active.relationships },
     });
@@ -118,23 +137,8 @@ export function App({ banking = false }: { banking?: boolean }) {
             ref={container}
             tabIndex={0}
             aria-label="Graph canvas"
-            aria-keyshortcuts="Shift+F10"
+            aria-keyshortcuts="Shift+F10 /"
             className={css.canvas}
-            onClick={(e) => {
-              if (e.shiftKey) return;
-              const point = {
-                x: e.nativeEvent.offsetX,
-                y: e.nativeEvent.offsetY,
-              };
-              const target =
-                graph.current?.cardAt(point) ??
-                graph.current?.relationshipAt(point);
-              if (target) {
-                change("");
-                showSettings(false);
-              }
-              inspect(target);
-            }}
           />
           {selected && (
             <Inspector
@@ -153,12 +157,7 @@ export function App({ banking = false }: { banking?: boolean }) {
             graph={graph}
             host={container}
             config={active}
-            onInspect={inspect}
-            onOpen={() => {
-              inspect(undefined);
-              change("");
-              showSettings(false);
-            }}
+            ref={menu}
           />
         </>
       ) : (

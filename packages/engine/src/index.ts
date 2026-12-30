@@ -1,3 +1,6 @@
+import { Presentation, type UIAdapters } from "./adapters.js";
+import { bindPresentation } from "./renderer/presentation.js";
+export type { ContextRequest, Inspection, UIAdapters } from "./adapters.js";
 import {
   createResultBatch,
   type BatchRequest,
@@ -79,15 +82,17 @@ import { CanvasRenderer, type Theme } from "./renderer/canvas.js";
 import type { Camera, Point } from "./renderer/viewport.js";
 export type { Theme, Camera, Point };
 export interface MountOptions {
-  container: HTMLElement;
+  container?: HTMLElement;
+  adapters?: UIAdapters;
   theme?: Theme;
   display?: CardOptions;
   navigation?: Navigation;
   history?: HistoryOptions;
 }
-/** Owns exactly one canvas. Multiple instances may share a document. */
+/** Owns one graph and, when mounted, one canvas. */
 export class Unravel {
   readonly #graph: GraphSession;
+  readonly ui: Presentation;
   readonly connectors = new ConnectorRegistry();
   readonly #expansions = new ExpansionSessions();
   expansion(config: Configuration, parent: GraphKey, name: string) {
@@ -210,11 +215,13 @@ export class Unravel {
   readonly #display: CardOptions | undefined;
   constructor({
     container,
+    adapters,
     theme = "dark",
     display,
     navigation,
     history,
-  }: MountOptions) {
+  }: MountOptions = {}) {
+    this.ui = new Presentation(this, this.#workspace.signal, adapters);
     this.#graph = new GraphSession(
       history,
       () => this.#renderer?.captureLayout(),
@@ -222,14 +229,14 @@ export class Unravel {
     );
     this.#display = display;
     this.#navigation = navigation;
-    this.#container = container;
+    this.#container = container ?? null;
     this.#theme = theme;
   }
 
   async initialize(): Promise<void> {
-    if (!this.#container)
+    if (this.#workspace.signal.aborted)
       throw new Error("Cannot initialize a disposed Unravel instance");
-    if (this.#renderer) return;
+    if (!this.#container || this.#renderer) return;
     // The initial snapshot already includes all pre-mount edits.
     this.#graph.on("graphChanged", (event) =>
       this.#renderer?.invalidate(event),
@@ -257,6 +264,13 @@ export class Unravel {
         read: () => this.#graph.snapshot(),
       },
       this.#navigation,
+    );
+    bindPresentation(
+      this,
+      this.#container,
+      this.#renderer.canvas,
+      this.#display,
+      this.#workspace.signal,
     );
   }
 
@@ -317,14 +331,14 @@ export class Unravel {
   }
 
   setTheme(theme: Theme) {
-    if (!this.#container)
+    if (this.#workspace.signal.aborted)
       throw new Error("Cannot change a disposed Unravel instance");
     this.#theme = theme;
     this.#renderer?.setTheme(theme);
   }
 
   dispose() {
-    if (!this.#container) return;
+    if (this.#workspace.signal.aborted) return;
     this.#container = null;
     this.#workspace.abort();
     this.#graph.dispose();

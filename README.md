@@ -12,6 +12,10 @@ The [home screen](docs/images/start-dark.png) starts without a graph or external
 
 After a graph or layout edit, switching scenarios or going home asks whether to [discard changes](docs/images/discard-dark.png). Choose **Keep editing** or press Escape to stay. Reloading or closing the tab can also trigger a browser warning. Returning to the original history position clears the warning. Selection, inspection, zoom and panning do not count as edits.
 
+## Embed Unravel
+
+Run the engine without a DOM or mount it with independent search, context menu and details callbacks. The [integration guide](docs/integration/README.md#replaceable-ui-adapters) includes React and plain TypeScript examples. Open **Plain TypeScript example** and choose **Two embedded graphs** to try [independent instances](docs/images/adapters-dark.png). Each graph has its own search, selection, details format and undo history.
+
 ## Try the production banking preview
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Click a result name to inspect it or check its box to select it for addition. The preview runs locally without API requests.
@@ -34,7 +38,7 @@ Each scenario opens with two graph additions. Use the curved arrows at the top r
 
 Click a card to select and inspect it. Shift-click toggles individual cards. Shift-drag in either direction to add every card whose bounds touch the rectangle. Click empty space or the selection count to clear the group. Hover over Henrik in **Shared device** to highlight his account, address and MacBook. Peter fades because he is two connections away.
 
-Right-click a card or press **Shift+F10** with the selection focused on the canvas. The [entity menu](docs/images/context-dark.png) offers inspection, configured actions, pinning and removal. Use ↑ and ↓ to navigate, Home or End to jump, Enter to activate and Escape to return. Right-clicking outside a selection selects that card alone.
+Press **/** with the canvas focused to open search. Right-click a card or press **Shift+F10** with the selection focused on the canvas. The [entity menu](docs/images/context-dark.png) offers inspection, configured actions, pinning and removal. Use ↑ and ↓ to navigate, Home or End to jump, Enter to activate and Escape to return. Right-clicking outside a selection selects that card alone.
 
 Shift-click Henrik and Peter, then right-click either customer. Choose a [shared action](docs/images/context-light.png), then **Run for all (2)** or pick one customer. Right opens the record list and Left returns. Each run adds the successful results in one undo step. **Load more** advances only customers with another page. Mixed types offer standard controls only. Pinning, unpinning or removing the selection takes one undo step.
 
@@ -88,7 +92,7 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 
 - [Requirements and user journeys](docs/PRODUCT_SPECIFICATION.md)
 - [Design system](docs/DESIGN_SYSTEM.md) and [technical design](docs/ARCHITECTURE.md)
-- [Configuration guide](docs/configuration/README.md) and [engine API proposal](docs/integration/README.md)
+- [Configuration guide](docs/configuration/README.md) and [engine integration guide](docs/integration/README.md)
 - [Roadmap](docs/ROADMAP.md), [task specifications](docs/BACKLOG.md) and [milestones](https://github.com/henrikvindshoj/Unravel/milestones)
 - [Contributing](CONTRIBUTING.md) and [privacy](SECURITY.md)
 

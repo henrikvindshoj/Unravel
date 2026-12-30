@@ -5,15 +5,14 @@ import {
   type Configuration,
   type Entity,
   type GraphKey,
-  type RelationshipDescription,
+  type Inspection,
   type TextField,
   type Unravel,
 } from "@unravel/engine";
 import { Expansion } from "./Expansion";
 import css from "./App.module.css";
 
-export type Inspection =
-  (CardDescription & { source?: Entity }) | RelationshipDescription;
+export type { Inspection };
 type Field = Pick<TextField, "label" | "value" | "details">;
 
 function Copy({

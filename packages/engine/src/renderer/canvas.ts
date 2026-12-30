@@ -48,6 +48,9 @@ function position(index: number, count: number) {
 
 export class CanvasRenderer {
   readonly #canvas: HTMLCanvasElement;
+  get canvas() {
+    return this.#canvas;
+  }
   readonly #observer: ResizeObserver;
   readonly #window: Window;
   #resolution?: MediaQueryList;

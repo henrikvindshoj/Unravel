@@ -2,7 +2,7 @@
 
 ## Graph events available now
 
-Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. The renderer draws entity markers. Configured cards, links and pointer selection follow in separate issues.
+Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. Pass display settings to render cards and links and navigation settings for pointer selection. Omit the container for headless operation.
 
 ```ts
 import { Unravel } from "@unravel/engine";
@@ -230,33 +230,103 @@ Pass a nonempty selection of one entity type to `await engine.expandMany(config,
 
 The result contains `changes` and `failures`. Each failure identifies its `parent` and a display message. On explicit retry, pass only `failures.map(f => f.parent)`. Successful pages share a single graph command and undo restores their previous positions. Retrying creates a separate command if it changes the graph. Aborting before commit discards staged results and leaves page positions unchanged.
 
-## Planned integration API
+## Headless operation
 
-These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.
+Use `new Unravel()` without a container in Node or a host that supplies its own renderer. Graph edits, events, undo, redo, connectors, search helpers and expansion are available immediately. Calling `initialize()` without a container is optional and creates no DOM. Camera controls, picking, layout and physics require an initialized canvas. A headless instance stays headless for its lifetime.
 
 ```ts
-const engine = new Unravel({ container, configuration, theme: "dark",
-  credentials: provider, adapters: { search, contextMenu, details } })
-engine.registerConnector("mock", mockConnector)
-await engine.initialize()
-const off = engine.on("relationshipDiscovered", ({ relationship }) => show(relationship))
-await engine.addEntity("customer", "123")
-await engine.expand("customer", "123", "payments")
-engine.fitToScreen()
-engine.pausePhysics()
-engine.undo()
-off()
-engine.dispose()
+import { Unravel } from "@unravel/engine";
+
+const engine = new Unravel();
+const key = { type: "person", id: "01" };
+engine.graph.upsertEntity({ key, record: { name: "Alex" } });
+engine.graph.select([key]);
+const snapshot = engine.graph.snapshot();
+engine.dispose();
 ```
 
-Construction binds only the mount element. Registration is allowed before initialization. Provide a host-owned connector implementing execute(request, signal) returning a promise of normalized transport response data. Connectors are trusted application code and cannot be loaded by configuration. Fail duplicate registrations and unknown connector names explicitly.
+## Replaceable UI adapters
 
-| Event | Payload |
-|---|---|
-| entitySelected | Typed keys, primary key or null |
-| graphChanged | Transaction ID and added, changed and removed keys |
-| relationshipDiscovered | New relationship and existing endpoint keys |
-| requestFailed | Request ID, safe error category and retryability |
-| viewportChanged | World centre and zoom |
+Pass any subset of `UIAdapters` to the constructor. These are trusted host callbacks supplied in code. Keep them out of JSON configuration. Each call receives the owning `engine`, an `AbortSignal` named `signal` and a copy of the request data. Callbacks run synchronously. Hosts handle asynchronous work, errors and rendering.
 
-Callbacks run after consistent state commits. An unsubscribe function detaches one observer. Disposal aborts requests, unregisters listeners and releases renderer and layout resources. No global selection or credential store. Supply plain TypeScript and React lifecycle examples with the public implementation.
+| Adapter | Open from code | Mounted trigger and data |
+|---|---|---|
+| `search` | `engine.ui.search(query)` | Press / on the focused host to open search with an empty query. The host chooses how to search. |
+| `contextMenu` | `engine.ui.contextMenu(card, clientPoint)` | Right-click a card or press Shift+F10 on the focused host. Receives the card, ordered selection and viewport coordinates in CSS pixels. A card outside the current selection becomes the sole selection. |
+| `details` | `engine.ui.details(target, origin)` | Click a card or link. Receives a card or relationship description and the origin, which defaults to `"canvas"`. Use `"search"` or `"menu"` when opening from another adapter. A search result can include the source entity for inspection outside the graph. |
+
+Each method returns true when dispatched. Missing adapters return false and leave the browser’s native context menu and keyboard shortcuts available. The engine does not issue connector requests on behalf of an adapter. Use the search and expansion helpers above for explicit user actions.
+
+```ts
+import { Unravel, type UIAdapters } from "@unravel/engine";
+
+const adapters: UIAdapters = {
+  search: ({ query }) => {
+    input.value = query;
+    input.focus();
+  },
+  contextMenu: ({ engine, card, signal }) => {
+    const button = document.createElement("button");
+    button.textContent = "Inspect " + card.title;
+    button.onclick = () => {
+      engine.ui.close("contextMenu");
+      engine.ui.details(card, "menu");
+    };
+    menu.replaceChildren(button);
+    signal.addEventListener("abort", () => button.remove(), { once: true });
+  },
+  details: ({ target }) => {
+    output.textContent = "from" in target ? target.label : target.title;
+  },
+};
+
+const engine = new Unravel({
+  container, adapters, navigation: {},
+  display: { cards: config.entities, relationships: config.relationships },
+});
+await engine.initialize();
+
+engine.ui.replace("details", ({ engine, target }) => {
+  const item = "from" in target
+    ? engine.graph.getRelationship(target)
+    : engine.graph.getEntity(target.key) ?? target.source;
+  output.textContent = JSON.stringify(item?.record, null, 2) ?? "";
+});
+```
+
+Use a dedicated container with a nonzero height and `tabIndex={0}` for keyboard input. The example uses host-owned input, menu and output elements and a validated configuration. Keep each embed’s elements, credentials and connector instances separate. Use text rendering for untrusted values.
+
+Opening the same adapter again, calling `engine.ui.close("details")`, replacing it or disposing the engine aborts its current signal. A replacement affects only that adapter. Pass `undefined` to remove it. Bind cleanup to the signal and check it before applying late responses. Dispose each engine when its host unmounts.
+
+### React example
+
+The [banking preview](../../apps/web/src/Banking.tsx) and [configured workspace](../../apps/web/src/App.tsx) implement all three callbacks. Create an instance inside an effect and dispose that instance in the cleanup. Keep the display configuration stable between renders.
+
+```tsx
+import { useEffect, useRef, useState } from "react";
+import { Unravel, type CardOptions, type Inspection } from "@unravel/engine";
+
+export function EmbeddedGraph({ display }: { display: CardOptions }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [detail, show] = useState<Inspection>();
+  useEffect(() => {
+    const engine = new Unravel({
+      container: host.current!, display, navigation: {},
+      adapters: { details: ({ target }) => show(target) },
+    });
+    engine.graph.upsertEntity({
+      key: { type: "person", id: "01" }, record: { name: "Alex" },
+    });
+    void engine.initialize();
+    return () => engine.dispose();
+  }, [display]);
+  return <>
+    <div ref={host} tabIndex={0} style={{ height: 320 }} />
+    <output>{detail && ("from" in detail ? detail.label : detail.title)}</output>
+  </>;
+}
+```
+
+### Plain TypeScript example
+
+Open `vanilla.html?adapters` on the production preview. The [example source](../../apps/web/src/embedded.ts) mounts two graphs with overlapping IDs. Search for Henrik on the left. Choose JSON on the right and search for Operations. Remove Henrik through the context menu and undo the removal. The other graph keeps its own presentation, history and selection. [Dark](../images/adapters-dark.png) · [Light](../images/adapters-light.png)
