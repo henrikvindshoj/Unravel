@@ -60,6 +60,12 @@ engine.redo()
 
 Removal edits take a key and the operation `removeEntity` or `removeRelationship`. A failed batch rolls back without consuming history. Read `engine.graph.history` for `canUndo`, `canRedo` and `bytes`. Undo and redo return false at the ends. Call `engine.graph.clearHistory()` after loading a baseline to keep the graph and discard both directions.
 
+## Pausing physics
+
+After initialization, call `engine.pausePhysics()` and `engine.resumePhysics()` and read `engine.physicsPaused`. These calls are idempotent and do not enter undo history. Without `display.physics` they have no effect and the getter returns false. Use the getter to distinguish an explicit pause from an idle simulation. The existing `onSettling` callback reports actual simulation activity.
+
+While paused, graph additions appear at their starting coordinates, existing cards retain their centres and unpinned cards wait for resume. Calling `engine.replayLayout()` while paused leaves the current layout intact.
+
 ## Moving cards
 
 With card display and navigation enabled, drag a selected card to move and pin the group. Read `engine.selectedCards` for current positions and pin states. Call `engine.unpinSelected()` to release all selected pins in one command. With physics enabled, `engine.replayLayout()` starts the seeded simulation again on the current graph and preserves manual pins.

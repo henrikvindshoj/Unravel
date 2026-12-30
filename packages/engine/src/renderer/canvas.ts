@@ -80,9 +80,17 @@ export class CanvasRenderer {
         after: before.map((card) => ({ ...card, pinned: false })),
       });
   }
+  get physicsPaused() {
+    return this.#layout?.paused ?? false;
+  }
+  setPhysicsPaused(paused: boolean) {
+    if (!this.#layout || this.physicsPaused === paused) return;
+    this.#layout.setPaused(paused);
+    this.#schedule();
+  }
   replayLayout() {
     const physics = this.source?.physics;
-    if (!physics) return;
+    if (!physics || this.physicsPaused) return;
     this.#layout?.dispose();
     this.#layout = new ForceLayout(physics.seed, physics.spacing);
     this.invalidate();
@@ -326,10 +334,6 @@ export class CanvasRenderer {
       const context = canvas.getContext("2d");
       if (this.source && context) {
         this.#scene = new CardScene(context, this.source, this.#layout);
-        if (this.source.physics?.reducedMotion && this.#layout) {
-          while (this.#layout.active) this.#layout.tick();
-          this.#scene.reposition();
-        }
       }
       canvas.setAttribute(
         "aria-label",
@@ -337,6 +341,15 @@ export class CanvasRenderer {
           ? "Connection graph, " + this.#nodes.length + " entities"
           : "Empty connection graph",
       );
+    }
+    // Resume and graph edits both settle before drawing in reduced motion.
+    if (
+      !this.#drag &&
+      this.source?.physics?.reducedMotion &&
+      this.#layout?.active
+    ) {
+      while (this.#layout.active) this.#layout.tick();
+      this.#scene?.reposition();
     }
     this.#advanceFit();
     const active = this.#layout?.active ?? false;

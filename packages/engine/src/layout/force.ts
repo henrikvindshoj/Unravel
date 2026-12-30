@@ -59,6 +59,13 @@ export class ForceLayout implements Layout {
     );
   #particles = new Map<string, Particle>();
   #disposed = false;
+  #paused = false;
+  get paused() {
+    return this.#paused;
+  }
+  setPaused(paused: boolean) {
+    this.#paused = paused;
+  }
   readonly #random: () => number;
 
   constructor(
@@ -139,7 +146,8 @@ export class ForceLayout implements Layout {
       .nodes([...next.values()])
       .force("links", links)
       .alpha(next.size ? 1 : 0);
-    separateCards(this.#simulation.nodes(), this.gap, false);
+    // Collision correction also moves cards, even without a D3 tick.
+    if (!this.#paused) separateCards(this.#simulation.nodes(), this.gap, false);
   }
 
   place(
@@ -160,8 +168,8 @@ export class ForceLayout implements Layout {
       });
     }
     // An inverse restores exact positions, without a spring tick shifting them.
-    this.#simulation.alpha(undo ? 0 : 1);
-    if (undo) {
+    this.#simulation.alpha(undo && !this.#paused ? 0 : 1);
+    if (undo && !this.#paused) {
       // A neighbour may have settled into the space a dragged card vacated.
       const restored = new Set(cards.map((c) => c.id));
       const bodies = this.#simulation
@@ -176,7 +184,9 @@ export class ForceLayout implements Layout {
   }
   get active() {
     return (
-      !this.#disposed && this.#simulation.alpha() >= this.#simulation.alphaMin()
+      !this.#disposed &&
+      !this.#paused &&
+      this.#simulation.alpha() >= this.#simulation.alphaMin()
     );
   }
   tick() {

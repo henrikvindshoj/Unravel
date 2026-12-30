@@ -113,6 +113,15 @@ export class Unravel {
   unpinSelected() {
     this.#mounted.unpinSelected();
   }
+  get physicsPaused() {
+    return this.#mounted.physicsPaused;
+  }
+  pausePhysics() {
+    this.#mounted.setPhysicsPaused(true);
+  }
+  resumePhysics() {
+    this.#mounted.setPhysicsPaused(false);
+  }
   replayLayout() {
     this.#mounted.replayLayout();
   }

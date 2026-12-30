@@ -392,13 +392,68 @@
   border-radius: 12px;
   cursor: pointer;
 }
-@media (min-width: 851px) and (max-width: 1120px) {
+.controls .physics {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 98px;
+  padding: 0 10px;
+  color: var(--fg);
+}
+.controls .physics[data-paused="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+@media (max-width: 1399px) {
+  .controls .physics {
+    min-width: 40px;
+    padding: 0;
+  }
+  .physics span {
+    display: none;
+  }
+}
+@media (min-width: 851px) and (max-width: 1250px) {
   .find {
-    width: calc(100vw - 714px);
+    position: relative;
+    left: auto;
+    transform: none;
+    width: min(36vw, 410px);
   }
 }
 @media (max-width: 850px) {
   .selection {
     top: 124px;
+  }
+}
+
+@media (max-width: 510px) {
+  .controls {
+    gap: 4px;
+  }
+  .controls button {
+    padding: 9px 6px;
+  }
+  .controls .layout {
+    min-width: 94px;
+  }
+  .controls .physics,
+  .history button {
+    min-width: 30px;
+    width: 30px;
+    padding: 0;
+  }
+}
+@media (max-width: 409px) {
+  .theme span {
+    display: none;
+  }
+  .header {
+    left: 10px;
+    right: 10px;
+  }
+  .header .brand {
+    font-size: 14px;
   }
 }
