@@ -111,3 +111,7 @@ Unauthenticated [search](https://docs.github.com/en/rest/search/search#rate-limi
 ## Expansion pages
 
 Run `pnpm test:browser tests/browser/expansion.spec.ts` against the built app. In Shared device, open U101’s payments from the card menu. Follow P401 to U102, then return to U101 in search. Compare the first ten rows in [dark](images/expansion-dark.png) and [light](images/expansion-light.png) themes. Load the remaining seven payments and verify that undo removes just those seven. Redo restores 25 entities and 24 connections.
+
+## Bulk expansion
+
+Run `pnpm test tests/bulk.test.ts` for concurrency, cancellation, stale parents, cursor history and consolidation. Run `pnpm test:browser tests/browser/bulk.spec.ts` after building. Compare the [success panel](images/bulk-dark.png) and [partial failure](images/bulk-light.png) using `?banking&recovery=bulk`. The mock fails Peter’s first customer action once per scenario. Retry should leave Henrik’s page unchanged.

@@ -23,7 +23,7 @@ export function bankingConnector(
   routes: ReadonlyMap<string, unknown[]>,
   simulate?: (
     signal: AbortSignal,
-    action?: "page" | "customer" | "details",
+    action?: "page" | "customer" | "details" | "bulk",
   ) => Promise<ConnectorResponse | undefined>,
 ): Connector {
   const missing = { status: 404, data: null };
@@ -95,6 +95,10 @@ export function bankingConnector(
             routes.get("/customers/" + entity.key.id + "/account")?.length ?? 0;
         }
         return { status: 200, data };
+      }
+      if (pathname.startsWith("/customers/U103/")) {
+        const failure = await simulate?.(signal, "bulk");
+        if (failure) return failure;
       }
       const rows = routes.get(pathname);
       return rows ? { status: 200, data: structuredClone(rows) } : missing;

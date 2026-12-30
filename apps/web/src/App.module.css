@@ -833,3 +833,35 @@
   color: var(--muted);
   line-height: 1;
 }
+
+.bulk {
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+.bulk li {
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+}
+.bulk li div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 5px;
+}
+.bulk span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bulk small[data-error="true"] {
+  color: #ffa895;
+}
+.shell[data-theme="light"] .bulk small[data-error="true"] {
+  color: #a03928;
+}
+.bulk + button.expand {
+  width: 100%;
+  justify-content: center;
+  font-weight: 600;
+}

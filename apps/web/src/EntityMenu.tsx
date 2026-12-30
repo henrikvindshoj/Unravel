@@ -12,6 +12,7 @@ import {
   type GraphKey,
   type CardDescription,
 } from "@unravel/engine";
+import { BulkExpansion } from "./BulkExpansion";
 import { Expansion } from "./Expansion";
 import css from "./App.module.css";
 
@@ -55,6 +56,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
   const [panel, display] = useState<{
     card: CardDescription;
     action?: Action;
+    group?: CardDescription[];
   }>();
   const menu = useRef<HTMLDivElement>(null);
   const details = useRef<HTMLElement>(null);
@@ -152,7 +154,13 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
     document.addEventListener("pointerdown", outside, true);
     const engine = graph.current!;
     const off = engine.on("historyChanged", () => {
-      if (target || (panel && !engine.graph.getEntity(panel.card.key)))
+      if (
+        target ||
+        (panel &&
+          (panel.group ?? [panel.card]).some(
+            (c) => !engine.graph.getEntity(c.key),
+          ))
+      )
         dismiss();
     });
     return () => {
@@ -177,30 +185,43 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
         <button onClick={close} aria-label="Close details">
           ×
         </button>
-        <small>
-          {panel.card.label} · {panel.card.key.id}
-        </small>
-        <h2>{panel.card.title}</h2>
-        {panel.action ? (
-          <Expansion
-            graph={graph}
-            source={panel.card.key}
+        {panel.group && panel.action ? (
+          <BulkExpansion
+            engine={graph.current!}
             config={config}
+            cards={panel.group}
             name={panel.action.name}
             label={panel.action.label}
-            start
+            close={close}
           />
         ) : (
-          <dl>
-            {panel.card.fields
-              .filter((field) => field.details)
-              .map((field, i) => (
-                <div key={i}>
-                  <dt>{field.label}</dt>
-                  <dd>{field.value || "—"}</dd>
-                </div>
-              ))}
-          </dl>
+          <>
+            <small>
+              {panel.card.label} · {panel.card.key.id}
+            </small>
+            <h2>{panel.card.title}</h2>
+            {panel.action ? (
+              <Expansion
+                graph={graph}
+                source={panel.card.key}
+                config={config}
+                name={panel.action.name}
+                label={panel.action.label}
+                start
+              />
+            ) : (
+              <dl>
+                {panel.card.fields
+                  .filter((field) => field.details)
+                  .map((field, i) => (
+                    <div key={i}>
+                      <dt>{field.label}</dt>
+                      <dd>{field.value || "—"}</dd>
+                    </div>
+                  ))}
+              </dl>
+            )}
+          </>
         )}
       </aside>
     );
@@ -233,6 +254,16 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
   }
   if (choice) {
     items.push({ label: "← Back", run: () => choose(undefined) });
+    items.push({
+      label: "Run for all (" + keys.length + ")",
+      run: () => {
+        const group = keys.map(cardFor).filter((c) => c !== undefined);
+        if (group.length !== keys.length) return close();
+        show(undefined);
+        choose(undefined);
+        display({ card, group, action: choice });
+      },
+    });
     for (const key of keys) {
       const source = cardFor(key);
       if (source)
@@ -326,7 +357,7 @@ export function EntityMenu({ graph, host, config, onOpen, onInspect }: Props) {
         </strong>
         <small>
           {choice
-            ? "Choose one record"
+            ? "Run for all or choose one record"
             : multiple
               ? keys.every((k) => k.type === card.key.type)
                 ? card.label + (actions.length ? " · Shared actions" : "")

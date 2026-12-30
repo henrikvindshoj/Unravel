@@ -5,14 +5,16 @@ export function recoveryExample() {
   let example = new URLSearchParams(location.search).get("recovery");
   return async (
     signal: AbortSignal,
-    action: "page" | "customer" | "details" = "page",
+    action: "page" | "customer" | "details" | "bulk" = "page",
   ): Promise<ConnectorResponse | undefined> => {
     const target =
-      example === "details"
-        ? "details"
-        : example === "search"
-          ? "customer"
-          : "page";
+      example === "bulk"
+        ? "bulk"
+        : example === "details"
+          ? "details"
+          : example === "search"
+            ? "customer"
+            : "page";
     if (action !== target) return;
     const mode = action === "page" ? example : "500";
     example = null;
