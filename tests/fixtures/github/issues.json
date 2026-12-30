@@ -1,0 +1,17 @@
+[
+  {
+    "id": 501,
+    "number": 8,
+    "title": "Scale markers with zoom",
+    "user": { "id": 101, "login": "example-mapper" },
+    "pull_request": {
+      "url": "https://api.github.com/repos/example-lab/atlas/pulls/8"
+    }
+  },
+  {
+    "id": 502,
+    "number": 7,
+    "title": "Markers overlap",
+    "user": { "id": 101, "login": "example-mapper" }
+  }
+]
