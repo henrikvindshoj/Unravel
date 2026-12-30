@@ -25,6 +25,16 @@ The engine cannot determine which fields exist on a future API record from a car
 
 Entity keys identify types. The id property points to an own-property path within the mapped record. Titles and subtitles use double braces around field paths. A missing display value becomes empty. Missing identity or request variables are errors. Ordered property descriptors control card and details visibility independently. Values render as text. Use built-in icon names and six-digit colours. A relationship declares label, direction, stroke and optional fields. Use a configured stable transaction ID to keep multiple edges separate.
 
+### Resolving display text
+
+The engine exports three helpers for JSON records.
+
+- `resolvePath(record, "ownership.joint")` returns the original value or `undefined` for an unavailable path. It reads only enumerable own data properties. A numeric segment can address an array element. It skips getters, inherited properties and the reserved segments `__proto__`, `prototype` and `constructor`.
+- `interpolateRecord(record, "{{ownership.names}}")` substitutes text once. Values containing markup, dollar signs or additional braces stay literal. Render the result with a text API. Missing, null and non-scalar values contribute empty text. Numbers and booleans retain their string representations, including `0` and `false`.
+- `resolveFields(record, properties)` keeps the supplied order and visibility flags, including repeated paths with distinct labels. It omits fields hidden on both surfaces. The preview uses an em dash for an empty row value and the entity ID for a missing title.
+
+For example, the banking preview shows `ownership.ids` on account cards and in details. It shows `ownership.joint`, `payments.sent` and `payments.received` only in details. A direct transfer resolves its own label and fields from the relationship record.
+
 ## APIs and requests
 
 Each API has an HTTPS base URL and optional registered connector name, defaulting to REST. Use authentication type none, bearer or apiKey. For bearer and apiKey specify a credential lookup name. For apiKey also provide a header. Never put secrets in configuration. Show the resolved origin before prompting. A leading slash in endpoint appends to the API base path. Reject scheme changes, protocol-relative paths, traversal and foreign origins, including after URL resolution. Disable redirects for authenticated requests. Never send browser cookies by default.

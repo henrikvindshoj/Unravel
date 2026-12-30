@@ -1,3 +1,10 @@
+export { resolvePath } from "./configuration/path.js";
+export {
+  interpolateRecord,
+  resolveFields,
+  type PropertyConfig,
+  type TextField,
+} from "./configuration/text.js";
 export {
   validateConfiguration,
   type ConfigurationError,

@@ -92,13 +92,24 @@ export function bankingPreview() {
     connect("LocatedAt", row.id, row.addressId);
   }
   const owners = new Map(data.accounts.map((a) => [a.id, a.ownerIds]));
+  const activity = new Map(
+    data.accounts.map((a) => [a.id, { sent: 0, received: 0 }]),
+  );
+  for (const row of data.payments) {
+    activity.get(row.senderAccountId)!.sent++;
+    activity.get(row.receiverAccountId)!.received++;
+  }
   for (const row of data.accounts) {
     add("account", {
       ...row,
-      owners: row.ownerIds
-        .map((id) => records.get(id)!.record.name)
-        .join(" & "),
-      ownerList: row.ownerIds.join(", "),
+      ownership: {
+        names: row.ownerIds
+          .map((id) => records.get(id)!.record.name)
+          .join(" & "),
+        ids: row.ownerIds.join(", "),
+        joint: row.ownerIds.length > 1,
+      },
+      payments: activity.get(row.id)!,
     });
     for (const id of row.ownerIds) connect("Owns", id, row.id);
   }

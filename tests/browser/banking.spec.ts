@@ -137,3 +137,28 @@ test("inspect the fixed customer and the four separated payment cards", async ({
     await expect(details).toContainText(id);
   }
 });
+
+test("account details show nested ownership and payment counts including zero", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?banking");
+  const search = page.getByRole("searchbox");
+  const details = page.getByRole("complementary", { name: "Record details" });
+  await search.fill("A001");
+  await search.press("Enter");
+  await expect(details).toContainText("Joint accountfalse");
+  await page.keyboard.press("Escape");
+  await search.fill("A180");
+  await search.press("Enter");
+  await expect(details.getByRole("heading")).toHaveText(
+    "Nordhavn Studio & Fjord Supply",
+  );
+  await expect(details.locator("dd")).toHaveText([
+    "DKK",
+    "C001, C002",
+    "true",
+    "0",
+    "0",
+  ]);
+});

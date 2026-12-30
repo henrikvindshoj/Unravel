@@ -91,3 +91,24 @@ it("skips coincident, overlapping and touching cards", () => {
       measureRelationship(link, box(0, 0), box(x, 0), {}, measure),
     ).toBeUndefined();
 });
+
+it("resolves the label and ordered fields from the relationship record", () => {
+  const line = measureRelationship(
+    { ...link, record: { payment: { amount: 0, held: false } } },
+    box(0, 0),
+    box(450, 0),
+    {
+      label: "{{payment.amount}} DKK",
+      properties: ["payment.held", "missing", "payment.amount"].map(
+        (field) => ({ field, label: field, card: false, details: true }),
+      ),
+    },
+    measure,
+  )!;
+  expect(line.description.label).toBe("0 DKK");
+  expect(line.description.fields.map((f) => f.value)).toEqual([
+    "false",
+    "",
+    "0",
+  ]);
+});

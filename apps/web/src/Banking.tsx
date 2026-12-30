@@ -5,6 +5,7 @@ import {
   minZoom,
   maxZoom,
   type CardDescription,
+  type TextField,
   type RelationshipDescription,
   type Theme,
   type GraphEdit,
@@ -79,10 +80,6 @@ function BankingGraph() {
   const [selected, inspect] = useState<
     CardDescription | RelationshipDescription
   >();
-  const payment =
-    selected?.key.type === "Transfer"
-      ? results.find((r) => r.card.key.id === selected.key.id)?.card
-      : undefined;
   const [timeline, setTimeline] = useState({
     canUndo: false,
     canRedo: false,
@@ -311,7 +308,7 @@ function BankingGraph() {
                   card.subtitle,
                   ...card.fields
                     .filter((f) => f.card)
-                    .map((f) => f.label + " • " + f.value),
+                    .map((f) => f.label + " • " + (f.value || "—")),
                 ].join("\n");
         }}
         onClick={(e) => {
@@ -612,7 +609,7 @@ function BankingGraph() {
               <small>
                 {selected.key.type === "ReturnPath"
                   ? "Return path · " + selected.key.id
-                  : payment
+                  : selected.key.type === "Transfer"
                     ? "Direct payment"
                     : "Connection"}
               </small>
@@ -626,14 +623,7 @@ function BankingGraph() {
                   <dt>{selected.directed ? "To" : "Related"}</dt>
                   <dd>{endpoint(selected.to.id)}</dd>
                 </div>
-                {payment?.fields.map((f) => (
-                  <div key={f.field}>
-                    <dt>
-                      {f.label === "Date" ? f.label : f.label + " account"}
-                    </dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
+                <DetailFields fields={selected.fields} />
               </dl>
             </>
           ) : (
@@ -643,14 +633,7 @@ function BankingGraph() {
               </small>
               <h2>{selected.title}</h2>
               <dl>
-                {selected.fields
-                  .filter((f) => f.details || f.card)
-                  .map((f) => (
-                    <div key={f.field}>
-                      <dt>{f.label}</dt>
-                      <dd>{f.value}</dd>
-                    </div>
-                  ))}
+                <DetailFields fields={selected.fields} />
               </dl>
               {!timeline.ids.has(selected.key.id) && <p>Outside this view</p>}
             </>
@@ -659,4 +642,15 @@ function BankingGraph() {
       )}
     </main>
   );
+}
+
+export function DetailFields({ fields }: { fields: readonly TextField[] }) {
+  return fields
+    .filter((f) => f.details)
+    .map((f, i) => (
+      <div key={i}>
+        <dt>{f.label}</dt>
+        <dd>{f.value || "—"}</dd>
+      </div>
+    ));
 }

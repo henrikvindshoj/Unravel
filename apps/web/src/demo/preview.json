@@ -126,7 +126,7 @@
       "label": "Account",
       "icon": "Landmark",
       "color": "#c2a4ff",
-      "title": "{{owners}}",
+      "title": "{{ownership.names}}",
       "subtitle": "{{id}}",
       "properties": [
         {
@@ -136,9 +136,27 @@
           "details": true
         },
         {
-          "field": "ownerList",
+          "field": "ownership.ids",
           "label": "Owners",
           "card": true,
+          "details": true
+        },
+        {
+          "field": "ownership.joint",
+          "label": "Joint account",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "payments.sent",
+          "label": "Payments sent",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "payments.received",
+          "label": "Payments received",
+          "card": false,
           "details": true
         }
       ]
@@ -146,10 +164,30 @@
   },
   "relationships": {
     "Transfer": {
-      "label": "{{id}} · DKK {{amount}}",
+      "label": "{{id}} · {{currency}} {{amount}}",
       "directed": true,
       "style": "solid",
-      "color": "#489f90"
+      "color": "#489f90",
+      "properties": [
+        {
+          "field": "senderAccountId",
+          "label": "From account",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "receiverAccountId",
+          "label": "To account",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "date",
+          "label": "Date",
+          "card": false,
+          "details": true
+        }
+      ]
     },
     "ReturnPath": {
       "label": "Return via {{via}}",

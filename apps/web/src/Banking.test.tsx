@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Banking } from "./Banking";
+import { resolveFields } from "@unravel/engine";
+import { Banking, DetailFields } from "./Banking";
 import * as preview from "./demo/preview";
 
 vi.mock("./demo/preview", async (importOriginal) => ({
@@ -35,4 +36,25 @@ it("blocks a structurally valid but unresolved API before generating records", (
     "$.search[0].api Unknown API. Use demo.",
   );
   expect(preview.bankingPreview).not.toHaveBeenCalled();
+});
+
+it("renders visible detail values and labels as literal text", () => {
+  const value = '<img src="invalid" onerror="alert(1)">';
+  const fields = resolveFields({ nested: { value } }, [
+    {
+      field: "nested.value",
+      label: "<b>Label</b>",
+      card: false,
+      details: true,
+    },
+    { field: "missing", label: "Missing", card: true, details: true },
+    { field: "nested.value", label: "Card only", card: true, details: false },
+  ]);
+  const { container } = render(
+    <dl>
+      <DetailFields fields={fields} />
+    </dl>,
+  );
+  expect(container.querySelector("img,b")).toBeNull();
+  expect(container.textContent).toBe("<b>Label</b>" + value + "Missing—");
 });
