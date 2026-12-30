@@ -4,6 +4,7 @@ import css from "./App.module.css";
 export function Workspace({
   onHome,
   onOpen,
+  onExport,
   onRefresh,
   onSave,
   onLoad,
@@ -12,6 +13,7 @@ export function Workspace({
 }: {
   onHome: () => void;
   onOpen: () => void;
+  onExport: () => void;
   onRefresh: () => void;
   onSave: () => void;
   onLoad: () => void;
@@ -152,6 +154,16 @@ export function Workspace({
             }}
           >
             Refresh graph
+          </button>
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => {
+              dismiss();
+              onExport();
+            }}
+          >
+            Export PNG
           </button>
           <button
             role="menuitem"

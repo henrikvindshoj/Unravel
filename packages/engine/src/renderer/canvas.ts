@@ -1,3 +1,4 @@
+import { pngViewport, renderPng } from "./png.js";
 import { GraphMotion } from "./motion.js";
 import type { GraphEvents } from "../core/session.js";
 import type { RelationshipKey } from "../core/graph.js";
@@ -325,9 +326,7 @@ export class CanvasRenderer {
     if (!this.#dirty && !this.#fit.duration) this.#advanceFit(true);
     this.#schedule();
   }
-  #advanceFit(initial = false) {
-    const fit = this.#fit;
-    if (!fit) return;
+  #bounds() {
     const bounds = new GraphBounds();
     if (this.#scene) {
       for (const node of this.#scene.nodes)
@@ -337,6 +336,27 @@ export class CanvasRenderer {
       this.#nodes.forEach((_, i) =>
         bounds.include(position(i, this.#nodes.length), marker),
       );
+    return bounds;
+  }
+  exportPng(density: number) {
+    this.#updateScene();
+    const view = pngViewport(this.#bounds(), density);
+    const colors = palette[this.#theme];
+    return renderPng(
+      this.#canvas.ownerDocument,
+      view,
+      colors.background,
+      (ctx) => {
+        if (this.#scene)
+          this.#scene.draw(ctx, view, this.#theme === "light", new Set());
+        else this.#drawMarkers(ctx, view);
+      },
+    );
+  }
+  #advanceFit(initial = false) {
+    const fit = this.#fit;
+    if (!fit) return;
+    const bounds = this.#bounds();
     const target = bounds.fit(this.viewport.size, this.navigation?.margins?.());
     const t = fit.duration
       ? Math.min(1, (this.#window.performance.now() - fit.start) / fit.duration)
@@ -402,8 +422,7 @@ export class CanvasRenderer {
     });
   }
 
-  #paint = () => {
-    if (this.#disposed) return;
+  #updateScene() {
     const canvas = this.#canvas;
     if (this.#dirty) {
       this.#nodes = this.#read();
@@ -428,6 +447,11 @@ export class CanvasRenderer {
           : "Empty connection graph",
       );
     }
+  }
+  #paint = () => {
+    if (this.#disposed) return;
+    const canvas = this.#canvas;
+    this.#updateScene();
     // Resume and graph edits both settle before drawing in reduced motion.
     if (!this.#drag && this.#reduceLayout && this.#layout?.active) {
       while (this.#layout.active) this.#layout.tick();
@@ -497,6 +521,10 @@ export class CanvasRenderer {
       return;
     }
 
+    this.#drawMarkers(ctx, view);
+  };
+  #drawMarkers(ctx: CanvasRenderingContext2D, view: Viewport) {
+    const colors = palette[this.#theme];
     ctx.font = "500 14px system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -510,7 +538,7 @@ export class CanvasRenderer {
       ctx.fillStyle = colors.text;
       ctx.fillText(key.id, center.x, center.y + 22, marker.width);
     });
-  };
+  }
 
   dispose() {
     this.#disposed = true;

@@ -137,3 +137,7 @@ Try **Unravel → Open workspace** after editing the graph. Compare the [dark](i
 ## Refresh
 
 Run `pnpm test:browser tests/browser/refresh.spec.ts` after building. Compare the [request review](images/refresh-dark.png) and [results](images/refresh-light.png) in Shared device. Verify that a pinned card and its neighbours keep their coordinates through refresh, undo and redo. The restored REST case cancels an incomplete batch before testing a mix of successful, missing and failed responses. Engine coverage in `tests/refresh.test.ts` includes endpoint matching, stale revisions and undo capacity.
+
+## PNG export
+
+Run `pnpm test:browser tests/browser/png.spec.ts` against a production build. Compare the [dark](images/png-dark.png) and [light](images/png-light.png) previews. Pan and zoom until a card is offscreen. Verify that both resolutions include the entire graph, especially the loop and curved labels in Parallel transfers. The tests decode the downloaded image, inspect the background and margins, and compare the saved camera and layout before and after export. See `tests/png.test.ts` for image limits and extreme aspect ratios.
