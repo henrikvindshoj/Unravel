@@ -11,6 +11,7 @@ import {
 } from "./edits.js";
 import {
   GraphStore,
+  identity,
   type GraphKey,
   type Entity,
   type Relationship,
@@ -147,8 +148,33 @@ export class GraphSession {
     this.#emit("historyChanged", { ...this.history, oversized: false });
   }
 
+  // Only parents with a live batch need a revision token. Undoing a removal
+  // creates a new revision even when the restored record is identical.
+  readonly #revisions = new Map<string, AbortController>();
+  entityLifetime(key: GraphKey) {
+    this.#active();
+    if (!this.#store.getEntity(key))
+      throw new RangeError("Missing request parent.");
+    const id = identity(key);
+    let revision = this.#revisions.get(id);
+    if (!revision) {
+      revision = new AbortController();
+      this.#revisions.set(id, revision);
+    }
+    return revision.signal;
+  }
+
   #publish(changes: Delta[], oversized = false, restoredLayout?: Placement[]) {
+    const retired: AbortController[] = [];
     for (const { before, after, placement } of changes) {
+      if (before && !("from" in before)) {
+        const id = identity(before.key);
+        const previous = this.#revisions.get(id);
+        if (previous) {
+          this.#revisions.delete(id);
+          retired.push(previous);
+        }
+      }
       if (before && !after && !("from" in before))
         this.#placements.delete(
           JSON.stringify([before.key.type, before.key.id]),
@@ -189,6 +215,7 @@ export class GraphSession {
         this.#selected.filter((k) => this.#store.getEntity(k)),
       );
     this.#emit("historyChanged", { ...this.history, oversized });
+    for (const revision of retired) revision.abort();
   }
 
   readonly #placements = new Map<string, Placement>();
@@ -367,6 +394,8 @@ export class GraphSession {
     for (const listeners of Object.values(this.#listeners)) listeners.clear();
     this.#history.clear();
     this.#placements.clear();
+    for (const revision of this.#revisions.values()) revision.abort();
+    this.#revisions.clear();
     this.#selected = [];
     this.#store = new GraphStore();
   }

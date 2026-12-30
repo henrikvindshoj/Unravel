@@ -21,6 +21,7 @@ import prototype from "../../../prototypes/unravel-v1.html?url";
 export function App({ banking = false }: { banking?: boolean }) {
   const [active, setActive] = useState<Configuration>();
   const credentials = useMemo(() => new SessionCredentials(), [active]);
+  const [rejected, setRejected] = useState<Set<string>>(new Set());
   const showDemo = banking && !active;
   const [loading, setLoading] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -43,8 +44,12 @@ export function App({ banking = false }: { banking?: boolean }) {
     if (active)
       instance.registerConnector(
         "rest",
-        createRestConnector(active.apis, credentials.provide),
+        createRestConnector(active.apis, credentials.provide, (scope) => {
+          if (graph.current === instance)
+            setRejected((previous) => new Set(previous).add(scope.api));
+        }),
       );
+    setRejected(new Set());
     graph.current = instance;
     void instance.initialize();
     return () => {
@@ -77,7 +82,18 @@ export function App({ banking = false }: { banking?: boolean }) {
         <section className={ui.active}>
           <h2>Configuration loaded</h2>
           <ConfigurationSummary config={active} />
-          <ApiAccess config={active} credentials={credentials} />
+          <ApiAccess
+            config={active}
+            credentials={credentials}
+            rejected={rejected}
+            onUpdated={(api) =>
+              setRejected((previous) => {
+                const next = new Set(previous);
+                next.delete(api);
+                return next;
+              })
+            }
+          />
           <p>
             This workspace is empty. Live API search is not available yet.
             Reloading the page clears this configuration.

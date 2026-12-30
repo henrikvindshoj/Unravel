@@ -10,8 +10,12 @@ import ui from "./Configuration.module.css";
 export function ApiAccess({
   config,
   credentials,
+  rejected,
+  onUpdated,
 }: {
   config: Configuration;
+  rejected: ReadonlySet<string>;
+  onUpdated: (api: string) => void;
   credentials: SessionCredentials;
 }) {
   const [selected, select] = useState<CredentialScope>();
@@ -38,20 +42,26 @@ export function ApiAccess({
             <strong>{scope.api}</strong>
             <bdi>{scope.origin}</bdi>
           </div>
-          {credentials.has(scope) ? (
+          {rejected.has(scope.api) ? (
+            <button className={ui.open} onClick={() => select(scope)}>
+              Sign in again<span className={ui.hidden}> for {scope.api}</span>
+            </button>
+          ) : !credentials.has(scope) ? (
+            <button className={ui.open} onClick={() => select(scope)}>
+              Set {scope.type === "bearer" ? "token" : "key"}
+              <span className={ui.hidden}> for {scope.api}</span>
+            </button>
+          ) : null}
+          {credentials.has(scope) && (
             <button
               className={ui.open}
               onClick={() => {
                 credentials.remove(scope);
+                onUpdated(scope.api);
                 refresh((i) => i + 1);
               }}
             >
               Forget<span className={ui.hidden}> {scope.api}</span>
-            </button>
-          ) : (
-            <button className={ui.open} onClick={() => select(scope)}>
-              Set {scope.type === "bearer" ? "token" : "key"}
-              <span className={ui.hidden}> for {scope.api}</span>
             </button>
           )}
         </div>
@@ -60,7 +70,10 @@ export function ApiAccess({
         <Prompt
           scope={selected}
           credentials={credentials}
-          close={() => select(undefined)}
+          close={(saved) => {
+            if (saved) onUpdated(selected.api);
+            select(undefined);
+          }}
         />
       )}
     </section>
@@ -74,7 +87,7 @@ function Prompt({
 }: {
   scope: CredentialScope;
   credentials: SessionCredentials;
-  close: () => void;
+  close: (saved?: boolean) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -95,7 +108,7 @@ function Prompt({
       ref={dialog}
       className={ui.dialog}
       aria-labelledby="access-heading"
-      onCancel={close}
+      onCancel={() => close()}
     >
       <h2 id="access-heading">Set API access</h2>
       <p>
@@ -119,7 +132,7 @@ function Prompt({
             setInvalid(true);
             return;
           }
-          close();
+          close(true);
         }}
       >
         <label>
@@ -142,7 +155,7 @@ function Prompt({
           Reload or choose Forget to clear it.
         </p>
         <div className={ui.actions}>
-          <button type="button" onClick={close}>
+          <button type="button" onClick={() => close()}>
             Cancel
           </button>
           <button className={ui.primary} type="submit">

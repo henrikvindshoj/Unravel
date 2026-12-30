@@ -8,6 +8,8 @@ Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking 
 
 Search for **Payment** to see the first 20 of 1,500 matches. Choose **Load more** to append the next 20 and focus the first new result. The offline connector returns a cursor after each batch, so the next search starts after the last displayed record. Search for **Alice** to try a shorter final batch. Closing search or changing the query starts a fresh batch.
 
+To try recovery offline, open `?banking&recovery=slow`, search for **Payment** and choose **Load more**. Cancel within five seconds, then choose **Retry**. The first 20 results stay visible and the next page starts at P421. Use `?banking&recovery=500` for a simulated service failure. Each example affects only the first continuation in a scenario. Normal searches have no artificial delay.
+
 The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unravel** menu with Enter, use the arrow keys to select an action and press Escape to return. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
 
 Each scenario opens with two graph additions. Use the curved arrows at the top right or **Cmd/Ctrl+Z** and **Cmd/Ctrl+Shift+Z** to undo and redo. In **Shared device**, undo once to keep just the two customers and their shared MacBook. Redo restores the accounts, addresses and links offline. Switching scenarios starts a fresh history.

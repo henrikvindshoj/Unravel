@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import {
   Unravel,
   buildRestRequest,
-  createResultBatch,
+  RequestFailure,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -19,6 +19,7 @@ import {
   relationships,
   configuration,
 } from "./demo/preview";
+import { recoveryExample } from "./demo/recovery";
 import { ConfigurationDialog } from "./ConfigurationDialog";
 import { Workspace } from "./Workspace";
 import css from "./App.module.css";
@@ -108,7 +109,10 @@ function BankingGraph({ onReplace }: BankingProps) {
   const term = query.trim().toLowerCase();
   const [response, setResponse] = useState<{
     term: string;
-    rows: typeof results | null;
+    rows: typeof results;
+    cancel?: () => void;
+    message?: string;
+    action?: string;
     total?: number;
     more?: () => void;
     focusIndex?: number;
@@ -175,14 +179,19 @@ function BankingGraph({ onReplace }: BankingProps) {
       });
     };
     // This local index spans every card type in the preview.
+    const simulate = recoveryExample();
     engine.registerConnector("mock", {
-      async execute(request) {
+      async execute(request, signal) {
         const { url } = buildRestRequest(configuration.apis, request);
         const query = url.searchParams.get("q") ?? "";
         const ids = results
           .filter((row) => row.text.includes(query))
           .map((row) => row.card.key.id);
         const after = url.searchParams.get("after");
+        if (after !== null) {
+          const simulated = await simulate(signal);
+          if (simulated) return simulated;
+        }
         const start =
           after === null
             ? 0
@@ -261,45 +270,68 @@ function BankingGraph({ onReplace }: BankingProps) {
     if (!term) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const batch = createResultBatch(graph.current!.connectors, "mock", {
-      api: "demo",
-      endpoint: "/records?q={{query}}",
-      resultsPath: "items",
-      totalPath: "total",
-      pagination: {
-        type: "cursor",
-        parameter: "after",
-        limit: "limit",
-        cursorPath: "cursor",
+    const engine = graph.current!;
+    const batch = engine.createResultBatch(
+      "mock",
+      {
+        api: "demo",
+        endpoint: "/records?q={{query}}",
+        resultsPath: "items",
+        totalPath: "total",
+        pagination: {
+          type: "cursor",
+          parameter: "after",
+          limit: "limit",
+          cursorPath: "cursor",
+        },
+        variables: { query: term },
       },
-      variables: { query: term },
-    });
+      {
+        signal,
+        validateRows: (ids) =>
+          ids.every((id) => typeof id === "string" && byId.has(id)),
+      },
+    );
     let rows: typeof results = [];
-    let pending = false;
+    let total = 0;
     async function load() {
-      if (pending) return;
-      pending = true;
+      if (batch.pending || signal.aborted) return;
+      setResponse({ term, rows, total, cancel: batch.cancel });
       try {
-        const page = await batch.loadMore(signal);
-        if (signal.aborted) return;
-        const added = page.rows.map((id) => {
-          const row = typeof id === "string" && byId.get(id);
-          if (!row) throw new Error("Unknown banking record.");
-          return row;
-        });
+        const page = await batch.loadMore();
+        if (signal.aborted || graph.current !== engine) return;
         const previous = rows.length;
-        rows = rows.concat(added);
+        rows = rows.concat(page.rows.map((id) => byId.get(id as string)!));
+        total = page.total ?? rows.length;
         setResponse({
           term,
           rows,
-          total: page.total ?? rows.length,
+          total,
           ...(page.hasMore ? { more: load } : {}),
           ...(previous ? { focusIndex: previous } : {}),
         });
-      } catch {
-        if (!signal.aborted) setResponse({ term, rows: null });
-      } finally {
-        pending = false;
+      } catch (error) {
+        if (signal.aborted || graph.current !== engine) return;
+        const cancelled =
+          error instanceof DOMException && error.name === "AbortError";
+        const auth =
+          error instanceof RequestFailure &&
+          error.category === "authentication";
+        const message = cancelled
+          ? "Search cancelled."
+          : auth
+            ? "Demo session expired."
+            : error instanceof RequestFailure
+              ? error.message
+              : "Search unavailable.";
+        setResponse({
+          term,
+          rows,
+          total,
+          message,
+          action: auth ? "Renew demo session" : "Retry",
+          more: load,
+        });
       }
     }
     void load();
@@ -485,10 +517,8 @@ function BankingGraph({ onReplace }: BankingProps) {
               className={css.results}
               onMouseDown={(e) => e.preventDefault()}
             >
-              {response.rows === null ? (
-                "Search unavailable"
-              ) : matches.length === 0 ? (
-                "No matching records"
+              {matches.length === 0 ? (
+                !response.cancel && !response.message && "No matching records"
               ) : (
                 <div className={css.resultRows}>
                   {matches.map(({ card }, i) => (
@@ -506,15 +536,27 @@ function BankingGraph({ onReplace }: BankingProps) {
                   ))}
                 </div>
               )}
-              {matches.length > 0 && (
+              {(matches.length > 0 || response.cancel || response.message) && (
                 <div className={css.resultCount}>
                   <span aria-live="polite">
-                    {matches.length.toLocaleString("en-US")} of{" "}
-                    {response.total?.toLocaleString("en-US")}{" "}
-                    {response.total === 1 ? "result" : "results"}
+                    {response.cancel
+                      ? matches.length
+                        ? "Loading more…"
+                        : "Searching…"
+                      : (response.message ?? (
+                          <>
+                            {matches.length.toLocaleString("en-US")} of{" "}
+                            {response.total?.toLocaleString("en-US")}{" "}
+                            {response.total === 1 ? "result" : "results"}
+                          </>
+                        ))}
                   </span>
-                  {response.more && (
-                    <button onClick={response.more}>Load more</button>
+                  {(response.cancel || response.more) && (
+                    <button onClick={response.cancel ?? response.more}>
+                      {response.cancel
+                        ? "Cancel"
+                        : (response.action ?? "Load more")}
+                    </button>
                   )}
                 </div>
               )}

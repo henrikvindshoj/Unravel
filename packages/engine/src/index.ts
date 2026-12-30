@@ -1,4 +1,16 @@
-export { createResultBatch, type ResultPage } from "./connectors/pagination.js";
+import {
+  createResultBatch,
+  type BatchRequest,
+  type BatchOptions,
+} from "./connectors/pagination.js";
+import type { GraphKey } from "./core/graph.js";
+export { RequestFailure } from "./connectors/recovery.js";
+export {
+  createResultBatch,
+  type BatchOptions,
+  type BatchRequest,
+  type ResultPage,
+} from "./connectors/pagination.js";
 export {
   SessionCredentials,
   type CredentialProvider,
@@ -74,6 +86,23 @@ export class Unravel {
   readonly #graph: GraphSession;
   readonly connectors = new ConnectorRegistry();
 
+  readonly #workspace = new AbortController();
+
+  createResultBatch(
+    connector: string,
+    request: BatchRequest,
+    options: BatchOptions & { parent?: GraphKey } = {},
+  ) {
+    const { parent, signal, ...settings } = options;
+    const lifetimes = [this.#workspace.signal];
+    if (signal) lifetimes.push(signal);
+    if (parent) lifetimes.push(this.#graph.entityLifetime(parent));
+    return createResultBatch(this.connectors, connector, request, {
+      ...settings,
+      signal: AbortSignal.any(lifetimes),
+    });
+  }
+
   registerConnector(
     name: string,
     connector: Connector,
@@ -90,7 +119,7 @@ export class Unravel {
   }
   get graph(): Omit<
     GraphSession,
-    "dispose" | "on" | "commitLayout" | "placement"
+    "dispose" | "on" | "entityLifetime" | "commitLayout" | "placement"
   > {
     return this.#graph;
   }
@@ -217,6 +246,7 @@ export class Unravel {
   dispose() {
     if (!this.#container) return;
     this.#container = null;
+    this.#workspace.abort();
     this.#graph.dispose();
     this.#renderer?.dispose();
     this.#renderer = null;

@@ -64,6 +64,12 @@ The [seed 42 baseline](fixture-baseline.json) records the source revision, Node 
 
 These figures cover fixture preparation only. Browser rendering, physics, frame times and memory remain separate release benchmarks. Run `pnpm test tests/performance` for the focused regression suite.
 
+## Offline recovery checks
+
+Run `pnpm test tests/recovery.test.ts` for cancellation, concurrent requests, stale results and request failures. Browser tests in `tests/browser/recovery.spec.ts` exercise the built banking preview without an external API.
+
+Append `&recovery=slow`, `&recovery=timeout`, `&recovery=401`, `&recovery=403`, `&recovery=429`, `&recovery=500` or `&recovery=malformed` to `?banking`. Search for **Payment** and choose **Load more**. Only the first continuation per scenario simulates an interruption. The slow example takes five seconds. The timeout example exceeds the 30-second deadline. **Renew demo session** retries the simulated 401 without requesting credentials. No example sends data over the network.
+
 ## GitHub domain check
 
 Run `pnpm test tests/github.test.ts` offline. The [repository search](../tests/fixtures/github/repositories.json) and [issue list](../tests/fixtures/github/issues.json) fixtures preserve a subset of the documented response shapes with fictional values. The test uses [github.json](../configurations/github.json) and the public engine exports. Search returns an envelope with `items`. The [issues endpoint](https://docs.github.com/en/rest/issues/issues#list-repository-issues) returns an array that can include pull requests. The mapping retains the `pull_request` field on the issue record.
