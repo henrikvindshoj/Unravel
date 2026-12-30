@@ -1,0 +1,185 @@
+import { member } from "./path.js";
+import type { ConfigurationError } from "./validate.js";
+
+// Only the fields consumed after the schema check.
+interface Request {
+  api: string;
+  endpoint: string;
+  label?: string;
+  body?: Record<string, unknown>;
+  map: {
+    entities: Record<string, { type: string }>;
+    links?: { type: string; from: string; to: string }[];
+  };
+}
+export interface Configuration {
+  apis: Record<string, { connector?: string; baseUrl: string }>;
+  entities: Record<
+    string,
+    {
+      title: string;
+      subtitle?: string;
+      actions?: Record<string, Request>;
+      details?: { request: Request };
+      refresh?: Request;
+    }
+  >;
+  relationships: Record<string, { label: string; refresh?: Request }>;
+  search: Request[];
+}
+
+type Scope = "search" | "entity" | "relationship";
+const reserved = new Set(["__proto__", "constructor", "prototype"]);
+function validTemplate(text: string, scope: Scope) {
+  const tokens = text.split(/({{|}})/);
+  // Literal, opening braces, field, closing braces, literal, ...
+  if (tokens.length % 4 !== 1) return false;
+  for (let i = 1; i < tokens.length; i += 4) {
+    const field = tokens[i + 1]!.trim();
+    if (
+      tokens[i] !== "{{" ||
+      tokens[i + 2] !== "}}" ||
+      tokens[i - 1]!.endsWith("{") ||
+      tokens[i + 3]!.startsWith("}")
+    )
+      return false;
+    if (scope === "search") {
+      if (field !== "query") return false;
+    } else {
+      const segments = field.split(".");
+      if (
+        segments[0] === "query" ||
+        segments.some((part) => !/^[\w-]+$/.test(part) || reserved.has(part))
+      )
+        return false;
+    }
+  }
+  return true;
+}
+
+export function checkReferences(
+  config: Configuration,
+  connectors: readonly string[] = [],
+) {
+  const errors: ConfigurationError[] = [];
+  const apis = Object.keys(config.apis);
+  const entities = Object.keys(config.entities);
+  const relationships = Object.keys(config.relationships);
+  const available = Array.from(new Set(["rest", ...connectors]));
+  function reference(
+    path: string,
+    value: string,
+    kind: string,
+    names: string[],
+  ) {
+    if (!names.includes(value))
+      errors.push({
+        path,
+        message:
+          "Unknown " +
+          kind +
+          ". " +
+          (names.length === 1 ? "Use " : "Choose from ") +
+          names.join(", ") +
+          ".",
+      });
+  }
+  function template(path: string, text: string, scope: Scope) {
+    if (!validTemplate(text, scope))
+      errors.push({
+        path,
+        message:
+          scope === "search"
+            ? "Search placeholders must use {{query}}."
+            : "Expected a safe " +
+              scope +
+              " field path such as {{id}}. The query variable is only available in search.",
+      });
+  }
+  function body(path: string, value: unknown, scope: Scope) {
+    // JSON bodies have no schema depth limit.
+    const pending = [{ path, value }];
+    while (pending.length) {
+      const item = pending.pop()!;
+      if (typeof item.value === "string")
+        template(item.path, item.value, scope);
+      else if (item.value && typeof item.value === "object") {
+        for (const [key, child] of Object.entries(item.value)) {
+          const childPath =
+            item.path +
+            (Array.isArray(item.value) ? "[" + key + "]" : member(key));
+          if (reserved.has(key) || key.includes("{{") || key.includes("}}"))
+            errors.push({
+              path: childPath,
+              message: "Use a literal, non-reserved JSON key.",
+            });
+          else pending.push({ path: childPath, value: child });
+        }
+      }
+    }
+  }
+  function request(path: string, req: Request, scope: Scope) {
+    reference(path + ".api", req.api, "API", apis);
+    template(path + ".endpoint", req.endpoint, scope);
+    if (req.body) body(path + ".body", req.body, scope);
+    const aliases = Object.keys(req.map.entities);
+    if (scope === "entity") aliases.push("$source");
+    for (const [name, entry] of Object.entries(req.map.entities)) {
+      reference(
+        path + ".map.entities" + member(name) + ".type",
+        entry.type,
+        "entity type",
+        entities,
+      );
+    }
+    req.map.links?.forEach((link, i) => {
+      const base = path + ".map.links[" + i + "]";
+      reference(base + ".type", link.type, "relationship type", relationships);
+      for (const end of ["from", "to"] as const)
+        reference(base + "." + end, link[end], "endpoint", aliases);
+    });
+  }
+
+  for (const [name, api] of Object.entries(config.apis)) {
+    const path = "$.apis" + member(name);
+    reference(
+      path + ".connector",
+      api.connector ?? "rest",
+      "connector",
+      available,
+    );
+    if (api.baseUrl.includes("{{") || api.baseUrl.includes("}}"))
+      errors.push({
+        path: path + ".baseUrl",
+        message: "API base URLs cannot contain placeholders.",
+      });
+  }
+  config.search.forEach((req, i) =>
+    request("$.search[" + i + "]", req, "search"),
+  );
+  for (const [name, entity] of Object.entries(config.entities)) {
+    const path = "$.entities" + member(name);
+    template(path + ".title", entity.title, "entity");
+    if (entity.subtitle)
+      template(path + ".subtitle", entity.subtitle, "entity");
+    for (const [action, req] of Object.entries(entity.actions ?? {})) {
+      const actionPath = path + ".actions" + member(action);
+      if (!req.label?.trim())
+        errors.push({
+          path: actionPath + ".label",
+          message: "An action requires a display label.",
+        });
+      request(actionPath, req, "entity");
+    }
+    if (entity.details)
+      request(path + ".details.request", entity.details.request, "entity");
+    if (entity.refresh) request(path + ".refresh", entity.refresh, "entity");
+  }
+  for (const [name, relationship] of Object.entries(config.relationships)) {
+    const path = "$.relationships" + member(name);
+    template(path + ".label", relationship.label, "relationship");
+    if (relationship.refresh)
+      request(path + ".refresh", relationship.refresh, "relationship");
+  }
+  return errors;
+}
