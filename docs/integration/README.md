@@ -88,6 +88,37 @@ Call `engine.setReducedMotion(true)` to settle the layout and finish camera tran
 
 The plain TypeScript example shows seven sample IDs on a temporary grid. Resize the window to compare the [wide 1× view](../images/renderer-wide.png) and [narrower 2× view](../images/renderer-retina.png). Marker D stays centred. The outer markers leave the viewport as the window narrows. The React opening screen still starts empty.
 
+## Connector registry
+
+Register trusted implementations on each engine before or after initialization. For headless use, construct a `ConnectorRegistry` and call its `register` method. JSON can reference a name but cannot supply executable code.
+
+```ts
+import { Unravel, type Connector } from "@unravel/engine";
+
+const engine = new Unravel({ container });
+const mock: Connector = {
+  async execute(request, signal) {
+    signal.throwIfAborted();
+    if (request.endpoint !== "/records") return { status: 404, data: null };
+    return { status: 200, data: [{ id: "001" }] };
+  },
+};
+engine.registerConnector("mock", mock);
+const controller = new AbortController();
+const response = await engine.connectors.execute(
+  "mock",
+  { api: "demo", endpoint: "/records", method: "GET" },
+  controller.signal,
+);
+engine.dispose();
+```
+
+- Pass `{ connectors: engine.connectors.names }` to configuration validation or loading. This is a snapshot. Validation recognizes the default name `rest` even before registration. Dispatch always requires an implementation, including for `rest`. Register a trusted REST adapter the same way as a mock or custom adapter. Scoped REST request building follows in D02.
+- A `ConnectorRequest` carries an API name, endpoint, GET or POST method and optional parameters and body. A `ConnectorResponse` carries status, optional headers and untrusted data. Validate the data before mapping. The registry performs no network requests or graph edits itself.
+- Names are case-sensitive. Duplicate names fail unless you pass `{ replace: true }` as the third registration argument. Use a separate instance for each name and engine. Replacement installs the new instance, aborts the old instance's requests and calls its optional synchronous `dispose()` hook. Replacing with the same instance is a no-op.
+- Abort the caller's controller to cancel one request. Forward the supplied signal to any underlying transport. Cancellation rejects the registry promise even when an adapter ignores its signal. Disposing the engine aborts all remaining requests, attempts every cleanup once and reports cleanup failures together. Disposed registries reject further use.
+- The banking preview uses an in-memory connector for its all-record search. Scenario graphs still come from the local fixture. No credentials or external requests are involved.
+
 ## Planned integration API
 
 These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.

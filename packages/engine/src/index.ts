@@ -1,3 +1,10 @@
+import { ConnectorRegistry, type Connector } from "./connectors/registry.js";
+export {
+  ConnectorRegistry,
+  type Connector,
+  type ConnectorRequest,
+  type ConnectorResponse,
+} from "./connectors/registry.js";
 export { normalizeResults, MappingError } from "./configuration/mapping.js";
 export {
   loadConfiguration,
@@ -54,6 +61,16 @@ export interface MountOptions {
 /** Owns exactly one canvas. Multiple instances may share a document. */
 export class Unravel {
   readonly #graph: GraphSession;
+  readonly connectors = new ConnectorRegistry();
+
+  registerConnector(
+    name: string,
+    connector: Connector,
+    options?: { replace?: boolean },
+  ) {
+    this.connectors.register(name, connector, options);
+  }
+
   undo() {
     return this.#graph.undo();
   }
@@ -192,6 +209,7 @@ export class Unravel {
     this.#graph.dispose();
     this.#renderer?.dispose();
     this.#renderer = null;
+    this.connectors.dispose();
   }
 }
 
