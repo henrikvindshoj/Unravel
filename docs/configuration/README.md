@@ -2,6 +2,10 @@
 
 This is the production contract. The archived prototype uses a separate inline dataset. Start with [banking](../../configurations/banking.json) for the desired API shapes or [GitHub](../../configurations/github.json) for multi-entity mapping. The bank hostname is illustrative. Neither sample contains credentials.
 
+## Search endpoints
+
+Each entry in `search` declares a request and its result mapping. Provide a distinct `label` to identify a failed endpoint. **All types** queries every entry. Selecting a type limits requests to entries that map that type. One checked result adds the entire mapped row, including any associated entities and links. Review API origins before submitting a query. See the [offline banking configuration](../../apps/web/src/demo/preview.json) for six search definitions with their own cursors.
+
 ## Loading and validation
 
 Choose a local file or a direct public HTTPS link in [Load configuration](../images/load-dark.png). The app reads up to 1 MiB of UTF-8 JSON, validates it and presents a [review before replacement](../images/load-light.png). Only confirmation switches to a fresh empty graph. Cancelling discards the candidate. A cancelled download cannot replace a later selection.

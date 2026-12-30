@@ -19,7 +19,9 @@ function registry() {
 
 it("paginates configured searches and returns independent details for every record type", async () => {
   const api = registry();
-  const search = configuration.search[0]!;
+  const search = (
+    configuration as import("../packages/engine/src/index").Configuration
+  ).search[0]!;
   const batch = createResultBatch(api, "mock", {
     ...search,
     variables: { query: "Customer" },
@@ -90,8 +92,8 @@ it("rejects unknown routes, invalid cursors, writes and cancelled calls locally"
     api.execute("mock", { api: "demo", endpoint });
   expect((await send("/records/missing")).status).toBe(404);
   expect((await send("/customers/U101/unknown")).status).toBe(404);
-  expect((await send("/records?after=missing")).status).toBe(400);
-  expect((await send("/records?limit=0")).status).toBe(400);
+  expect((await send("/search/customer?after=missing")).status).toBe(400);
+  expect((await send("/search/customer?limit=0")).status).toBe(400);
   const request = { api: "demo", endpoint: "/records" };
   expect(
     (await api.execute("mock", { ...request, method: "POST" })).status,

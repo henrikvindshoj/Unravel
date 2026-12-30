@@ -35,7 +35,7 @@ export function ConfigurationSummary({
             {Object.entries(config.apis).map(([name, api]) => (
               <section key={name}>
                 <bdi>{name}</bdi>
-                {review && api.authentication.type !== "none" && (
+                {review && (
                   <>
                     {" "}
                     · <bdi dir="ltr">{new URL(api.baseUrl).origin}</bdi>

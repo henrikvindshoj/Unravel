@@ -14,7 +14,11 @@ After a graph or layout edit, switching scenarios or going home asks whether to 
 
 ## Try the production banking preview
 
-Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
+Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Click a result name to inspect it or check its box to select it for addition. The preview runs locally without API requests.
+
+Try **Alice Holm** in **Shared device** with **All types** selected. Check U102 and A002, then choose **Add selected (2)**. Undo removes both new cards together. Changing the type filter keeps checked rows. Editing the query or pressing Escape clears the selection. [Dark search](docs/images/search-dark.png) · [Light search](docs/images/search-light.png)
+
+Open `?banking&recovery=search` and search for **Alice Holm** to simulate a customer endpoint failure. Account results remain available. **Retry** repeats only the failed request.
 
 Search for **Payment** to see the first 20 of 1,500 matches. Choose **Load more** to append the next 20 and focus the first new result. The offline connector returns a cursor after each batch, so the next search starts after the last displayed record. Search for **Alice** to try a shorter final batch. Closing search or changing the query starts a fresh batch.
 
@@ -38,7 +42,7 @@ Drag empty space or scroll with two fingers to pan. Pinch or turn the mouse whee
 
 Each scenario settles using D3 force simulation. Choose **Replay layout** to watch the cards spread into place again. With reduced motion enabled, the preview goes straight to the settled graph. The simulation stops when idle. The layout uses the measured width and height of each card to keep movable cards apart.
 
-Before creating the graph, the preview validates its [banking configuration](apps/web/src/demo/preview.json) against [schema 1.0](docs/configuration/README.md). It then checks API and connector names, mapped types, link endpoints and template variables. The preview lists invalid fields and available names before opening a graph. The same file defines cards and relationships. Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Select Henrik Larsen (U101) in **Shared device** and choose **Outgoing payments** under **Explore connections**. Inspect P401, then choose **Receiving customer** to add U102. Each expansion is a single undo step when it changes the graph. The number beside an action counts matching results, including records already on the canvas. Search results outside the current view are read-only.
+Before creating the graph, the preview validates its [banking configuration](apps/web/src/demo/preview.json) against [schema 1.0](docs/configuration/README.md). It then checks API and connector names, mapped types, link endpoints and template variables. The preview lists invalid fields and available names before opening a graph. The same file defines cards and relationships. Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Select Henrik Larsen (U101) in **Shared device** and choose **Outgoing payments** under **Explore connections**. Inspect P401, then choose **Receiving customer** to add U102. Each expansion is a single undo step when it changes the graph. The number beside an action counts matching results, including records already on the canvas. Add a search result to the graph before expanding it.
 
 The preview uses a bundled mock connector for search, details and expansion. No network connection is needed after the app loads. [Dark inspector](docs/images/mock-dark.png) · [Light account expansion](docs/images/mock-light.png)
 
@@ -60,7 +64,7 @@ Review the names and version. **Start empty workspace** starts a new empty graph
 
 To try API access, open [banking-access.json](configurations/banking-access.json) in a fresh workspace. Use fictitious values only. Choose **Set token** or **Set key**, check the API and destination, then choose **Use for session**. No request is sent. **Forget** clears one value. Replacing the workspace or reloading clears both.
 
-The configuration stays in memory until you reload or leave the page. Loading the banking configuration starts empty. Choose **Open banking preview** on the home screen for the six offline scenarios. Live API search is planned for a later milestone.
+The configuration stays in memory until you reload or leave the page. Loading the banking configuration starts empty. Choose **Open banking preview** on the home screen for the six offline scenarios. In a configured workspace, review the API destinations and enter any required credentials. Type a query and press Enter or **Search** to send it to the selected endpoints. The example banking API uses a placeholder host. **Settings** reopens the configuration and access controls after adding results.
 
 ## Archived prototype
 

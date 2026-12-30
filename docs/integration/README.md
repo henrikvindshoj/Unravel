@@ -117,7 +117,7 @@ engine.dispose();
 - A `ConnectorRequest` carries an API name, endpoint, optional method (GET by default), template variables, extra query parameters and optional JSON body. A `ConnectorResponse` carries status, optional headers and untrusted data. Validate the data before mapping. The registry performs no network requests or graph edits itself.
 - Names are case-sensitive. Duplicate names fail unless you pass `{ replace: true }` as the third registration argument. Use a separate instance for each name and engine. Replacement installs the new instance, aborts the old instance's requests and calls its optional synchronous `dispose()` hook. Replacing with the same instance is a no-op.
 - Abort the caller's controller to cancel one request. Forward the supplied signal to any underlying transport. Cancellation rejects the registry promise even when an adapter ignores its signal. Disposing the engine aborts all remaining requests, attempts every cleanup once and reports cleanup failures together. Disposed registries reject further use.
-- The banking preview registers `mock` only for its bundled configuration. Curated scenario snapshots seed the graph. The same fixture supplies cursor pages for cross-type search, local pages for configured customer searches and actions, and individual records for inspection. Each response is copied before delivery. No credentials or external requests are involved.
+- The banking preview registers `mock` only for its bundled configuration. Curated scenario snapshots seed the graph. The same fixture supplies cursor pages for six configured search endpoints, local pages for actions, and individual records for inspection. Each response is copied before delivery. No credentials or external requests are involved.
 
 ## Public REST requests
 
@@ -138,6 +138,14 @@ const result = await engine.connectors.execute(
 For entity actions pass the source record as `variables`. Additional `parameters` set named query fields after substitution. Use `buildRestRequest(configuration.apis, request)` to inspect the resolved `{ url, init }` without sending anything. The banking preview uses this builder to resolve local search, detail and expansion routes.
 
 The connector skips credential lookup for public APIs. It omits cookies and referrers, refuses redirects and limits decoded responses to 16 MiB. Check the HTTP status before mapping. HTTP errors return null data. Network failures, invalid JSON and unsafe properties reject the promise.
+
+## Federated search
+
+Call `searchSources(engine, config, query, type, signal)` with a validated configuration. An empty type selects every search endpoint. A specific type selects requests whose mapped entities include that type. Blank queries produce no sources. The web app waits for explicit submission in live workspaces and searches the offline fixture on input.
+
+Call each source’s `load()` independently. It returns mapped rows, an optional total and a continuation flag. A source owns its cursor and can retry a failed page without advancing it. Use `cancel()` for an individual attempt or abort the shared signal when the query or filter changes. Successful results do not depend on other sources completing. The UI shows pages in configuration order and reveals up to 20 more matches at a time.
+
+Pass checked rows to `await addSearchResults(engine, config, results, signal)`. Each row includes all mapped aliases and links. The engine resolves on-add details for new records, preserves existing records and commits new entities before links in one reversible batch. A repeated addition with no new identities creates no command. The returned number counts edits.
 
 ## Loading results
 
