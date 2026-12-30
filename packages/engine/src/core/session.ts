@@ -1,3 +1,4 @@
+import type { WorkspaceSnapshot } from "../workspace.js";
 import { CommandHistory, type HistoryOptions } from "./history.js";
 import {
   apply,
@@ -73,8 +74,21 @@ export class GraphSession {
       token: object,
       direction: "undo" | "redo",
     ) => void,
+    initial?: WorkspaceSnapshot,
   ) {
     this.#history = new CommandHistory(options);
+    if (initial) {
+      // Seed the detached store directly. Loading is not a user command.
+      for (const { key, record, x, y, pinned } of initial.entities) {
+        this.#store.upsertEntity({ key, record });
+        this.#placements.set(
+          identity(key),
+          structuredClone({ key, x, y, pinned }),
+        );
+      }
+      for (const link of initial.relationships)
+        this.#store.upsertRelationship(link);
+    }
   }
   #store = new GraphStore();
   #selected: GraphKey[] = [];

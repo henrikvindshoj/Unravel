@@ -3,12 +3,14 @@ import css from "./App.module.css";
 
 export function Workspace({
   onHome,
+  onOpen,
   onSave,
   onLoad,
   onSearch,
   onFit,
 }: {
   onHome: () => void;
+  onOpen: () => void;
   onSave: () => void;
   onLoad: () => void;
   onSearch: () => void;
@@ -128,6 +130,16 @@ export function Workspace({
             }}
           >
             Save workspace
+          </button>
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => {
+              dismiss();
+              onOpen();
+            }}
+          >
+            Open workspace
           </button>
           <button
             role="menuitem"

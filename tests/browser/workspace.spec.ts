@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { test, expect } from "./fixtures";
 import access from "../../configurations/banking-access.json" with { type: "json" };
 
-test("download an offline banking graph and review the saved file", async ({
+test("download an offline banking graph and restore its exact layout offline", async ({
   page,
   context,
 }) => {
@@ -61,6 +61,7 @@ test("download an offline banking graph and review the saved file", async ({
   await expect(button("Unpin 1")).toHaveCount(0);
   await context.setOffline(false);
   await page.goto("/");
+  await context.setOffline(true);
   await button("Open workspace").click();
   await page.getByLabel("Workspace file").setInputFiles({
     buffer,
@@ -70,6 +71,25 @@ test("download an offline banking graph and review the saved file", async ({
   await expect(
     page.getByRole("heading", { name: "Device / review" }),
   ).toBeVisible();
+  await button("Restore workspace").click();
+  await expect(button("Resume physics")).toBeVisible();
+  await expect(button("Undo")).toBeDisabled();
+  await expect(button("Redo")).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveText(
+    "7 entities · 6 connections",
+  );
+  await open();
+  const [copy] = await Promise.all([
+    page.waitForEvent("download"),
+    button("Download .unravel").click(),
+  ]);
+  expect(JSON.parse(await readFile(await copy.path(), "utf8"))).toEqual({
+    ...file,
+    savedAt: expect.any(String),
+  });
+  await button("Payment cycle").click();
+  await expect(button("Pause physics")).toBeVisible();
+  await expect(button("Undo")).toBeEnabled();
 });
 
 test("configured download keeps auth definitions and excludes session secrets", async ({
@@ -102,4 +122,78 @@ test("configured download keeps auth definitions and excludes session secrets", 
     relationships: [],
   });
   await expect(button("Forget partner")).toBeVisible();
+  await button("Open workspace").click();
+  const file = {
+    ...JSON.parse(text),
+    entities: [
+      {
+        key: { type: "customer", id: "001" },
+        record: { id: "001", name: "Customer A" },
+        x: 22,
+        y: -12,
+        pinned: true,
+      },
+    ],
+  };
+  await page.getByLabel("Workspace file").setInputFiles({
+    name: "case.unravel",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(file)),
+  });
+  await button("Replace workspace").click();
+  await expect(page.getByRole("status")).toHaveText("1 entity · 0 connections");
+  await expect(button("Undo")).toBeDisabled();
+  await button("Settings").click();
+  await expect(button("Set token for bank")).toBeVisible();
+  await expect(button("Set key for partner")).toBeVisible();
+});
+
+test("failed and cancelled replacements preserve the active banking graph and history", async ({
+  page,
+}) => {
+  await page.goto("/?banking");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Undo").click();
+  await button("Unravel workspace menu").click();
+  await page.getByRole("menuitem", { name: "Open workspace" }).click();
+  const upload = (text: string) =>
+    page.getByLabel("Workspace file").setInputFiles({
+      name: "case.unravel",
+      mimeType: "application/json",
+      buffer: Buffer.from(text),
+    });
+  const entity = {
+    key: { type: "customer", id: "01" },
+    record: { id: "01" },
+    x: 0,
+    y: 0,
+    pinned: false,
+  };
+  const valid = {
+    name: "Test",
+    savedAt: new Date().toISOString(),
+    version: "1.0",
+    configuration: access,
+    entities: [entity],
+    relationships: [],
+    viewport: { x: 1, y: 2, zoom: 1, paused: false },
+  };
+  await upload(JSON.stringify(valid));
+  await expect(page.getByRole("dialog")).toContainText("Unsaved changes");
+  await upload("{");
+  await expect(page.getByRole("alert")).toContainText("Invalid JSON");
+  await expect(button("Replace workspace")).toHaveCount(0);
+  await upload(JSON.stringify({ ...valid, entities: [entity, entity] }));
+  await expect(page.getByRole("alert")).toContainText("Duplicate entity");
+  await upload(JSON.stringify(valid));
+  await expect(button("Replace workspace")).toBeVisible();
+  await button("Close").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "3 entities · 2 connections",
+  );
+  await button("Redo").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "7 entities · 6 connections",
+  );
 });

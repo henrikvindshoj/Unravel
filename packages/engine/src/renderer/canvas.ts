@@ -204,6 +204,7 @@ export class CanvasRenderer {
     read: () => readonly GraphKey[],
     readonly source?: InteractiveSource,
     readonly navigation?: Navigation,
+    initial?: Camera & { paused: boolean },
   ) {
     this.#window = container.ownerDocument.defaultView!;
     this.#preference = this.#window.matchMedia?.(
@@ -214,6 +215,13 @@ export class CanvasRenderer {
         source.physics.seed,
         source.physics.spacing,
       );
+    if (initial) {
+      const { paused, ...camera } = initial;
+      this.#camera = camera;
+      this.#layout?.setPaused(paused);
+      if (source?.placement)
+        this.#restore = read().flatMap((key) => source.placement?.(key) ?? []);
+    }
     this.#theme = theme;
     this.#read = read;
     const canvas = container.ownerDocument.createElement("canvas");

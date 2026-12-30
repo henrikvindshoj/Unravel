@@ -1,3 +1,4 @@
+import { WorkspaceReview } from "./WorkspaceReview";
 import { SaveWorkspace } from "./SaveWorkspace";
 import { Inspector, type Inspection } from "./Inspector";
 import { prepareAdditions } from "./Expansion";
@@ -8,6 +9,7 @@ import {
   Unravel,
   describeCard,
   type Entity,
+  type WorkspaceSnapshot,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -39,13 +41,16 @@ function initialTheme(): Theme {
     : "dark";
 }
 interface BankingProps {
+  workspace: WorkspaceSnapshot | undefined;
+  startTheme: Theme | undefined;
+  onOpen: (data: WorkspaceSnapshot, theme: Theme) => void;
   onReplace: (config: Configuration, theme: Theme) => void;
 }
-export function Banking({ onReplace }: BankingProps) {
+export function Banking(props: BankingProps) {
   const [errors] = useState(() =>
     validateConfiguration(configuration, { connectors: ["mock"] }),
   );
-  if (!errors.length) return <BankingGraph onReplace={onReplace} />;
+  if (!errors.length) return <BankingGraph {...props} />;
   return (
     <main className={css.shell} data-theme={initialTheme()}>
       <section className={css.problem} role="alert">
@@ -67,7 +72,12 @@ export function Banking({ onReplace }: BankingProps) {
   );
 }
 
-function BankingGraph({ onReplace }: BankingProps) {
+function BankingGraph({
+  onReplace,
+  onOpen,
+  workspace,
+  startTheme,
+}: BankingProps) {
   const [leaving, leave] = useState<number | "home">();
   const [dirty, setDirty] = useState(false);
   const leavingDialog = useRef<HTMLDialogElement>(null);
@@ -102,11 +112,14 @@ function BankingGraph({ onReplace }: BankingProps) {
       close();
     }
   }
+  const [opening, setOpening] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, connector }] = useState(bankingPreview);
-  const [index, select] = useState(0);
-  const view = views[index]!;
+  const [index, select] = useState(workspace ? -1 : 0);
+  const restored = index === -1 ? workspace : undefined;
+  const view = views[index] ?? views[0]!;
+  const name = restored?.name ?? view.name;
   const [paused, setPaused] = useState(false);
   const [settling, setSettling] = useState(false);
   const [pins, setPins] = useState(0);
@@ -123,7 +136,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     motion.addEventListener("change", change);
     return () => motion.removeEventListener("change", change);
   }, [motion]);
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [theme, setTheme] = useState<Theme>(startTheme ?? initialTheme);
   const [query, search] = useState("");
   const [selected, inspect] = useState<Inspection>();
   const [timeline, setTimeline] = useState({
@@ -144,7 +157,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     const host = container.current!;
     setSettling(false);
     const hub = view.name === "Customer hub";
-    let manual = false,
+    let manual = !!restored,
       initializing = false;
     const margins = () => {
       const rect = host.getBoundingClientRect();
@@ -166,6 +179,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       };
     };
     const engine = new Unravel({
+      ...(restored ? { workspace: restored } : {}),
       navigation: {
         margins,
         reducedMotion: motion.matches,
@@ -200,10 +214,13 @@ function BankingGraph({ onReplace }: BankingProps) {
           onSettling: setSettling,
           fixed: (key) => hub && key.id === "U101",
         },
-        position: (key) => view.positions.get(key.id)!,
+        ...(!restored
+          ? { position: (key) => view.positions.get(key.id)! }
+          : {}),
       },
     });
-    setPaused(false);
+    setPaused(restored?.viewport.paused ?? false);
+    if (restored) setZoom(restored.viewport.zoom);
     setCount(0);
     setPins(0);
     const updatePins = () =>
@@ -226,36 +243,39 @@ function BankingGraph({ onReplace }: BankingProps) {
       configuration.apis.demo.connector,
       connector(recoveryExample()),
     );
-    void prepareAdditions(engine, demoConfig, view.entities).then(
-      (entities) => {
-        if (graph.current !== engine) return;
-        // Two local additions demonstrate batch history.
-        const first: GraphEdit[] = [],
-          rest: GraphEdit[] = [];
-        const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
-        for (const entity of entities) {
-          (initial.has(entity.key.id) ? first : rest).push({
-            operation: "upsertEntity",
-            entity,
-          });
-        }
-        for (const [i, relationship] of view.links.entries()) {
-          const ready =
-            initial.has(relationship.from.id) &&
-            initial.has(relationship.to.id);
-          const early =
-            ready && (view.name !== "Parallel transfers" || i === 0);
-          (early ? first : rest).push({
-            operation: "upsertRelationship",
-            relationship,
-          });
-        }
-        engine.graph.batch(first);
-        engine.graph.batch(rest);
-        engine.graph.markClean();
-        sync();
-      },
-    );
+    if (!restored)
+      void prepareAdditions(engine, demoConfig, view.entities).then(
+        (entities) => {
+          if (graph.current !== engine) return;
+          // Two local additions demonstrate batch history.
+          const first: GraphEdit[] = [],
+            rest: GraphEdit[] = [];
+          const initial = new Set(
+            view.entities.slice(0, 3).map((e) => e.key.id),
+          );
+          for (const entity of entities) {
+            (initial.has(entity.key.id) ? first : rest).push({
+              operation: "upsertEntity",
+              entity,
+            });
+          }
+          for (const [i, relationship] of view.links.entries()) {
+            const ready =
+              initial.has(relationship.from.id) &&
+              initial.has(relationship.to.id);
+            const early =
+              ready && (view.name !== "Parallel transfers" || i === 0);
+            (early ? first : rest).push({
+              operation: "upsertRelationship",
+              relationship,
+            });
+          }
+          engine.graph.batch(first);
+          engine.graph.batch(rest);
+          engine.graph.markClean();
+          sync();
+        },
+      );
     sync();
     engine.on("historyChanged", sync);
     void engine.initialize();
@@ -291,9 +311,9 @@ function BankingGraph({ onReplace }: BankingProps) {
       engine.dispose();
       graph.current = null;
     };
-  }, [view, motion, connector]);
+  }, [view, motion, connector, restored]);
 
-  useEffect(() => graph.current?.setTheme(theme), [theme, view]);
+  useEffect(() => graph.current?.setTheme(theme), [theme, view, restored]);
   function endpoint(id: string) {
     return timeline.ids.get(id) + " · " + id;
   }
@@ -324,7 +344,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
-    if (saving || loadingConfig || leaving !== undefined) return;
+    if (opening || saving || loadingConfig || leaving !== undefined) return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
@@ -348,7 +368,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [saving, loadingConfig, leaving]);
+  }, [opening, saving, loadingConfig, leaving]);
   return (
     <main
       className={css.shell}
@@ -402,6 +422,10 @@ function BankingGraph({ onReplace }: BankingProps) {
       <header className={css.header}>
         <Workspace
           onHome={() => navigate("home")}
+          onOpen={() => {
+            close();
+            setOpening(true);
+          }}
           onSave={() => {
             close();
             setSaving(true);
@@ -637,7 +661,7 @@ function BankingGraph({ onReplace }: BankingProps) {
             {leaving === "home"
               ? "Going home"
               : "Switching to " + views[leaving]!.name}{" "}
-            will discard your changes to {view.name} and its undo history.
+            will discard your changes to {name} and its undo history.
           </p>
           <div className={ui.actions}>
             <button
@@ -657,11 +681,19 @@ function BankingGraph({ onReplace }: BankingProps) {
           </div>
         </dialog>
       )}
+      {opening && (
+        <WorkspaceReview
+          dirty={dirty}
+          replacing
+          onClose={() => setOpening(false)}
+          onOpen={(data) => onOpen(data, theme)}
+        />
+      )}
       {saving && (
         <SaveWorkspace
           graph={graph}
           configuration={demoConfig}
-          initialName={view.name}
+          initialName={name}
           onClose={(saved) => {
             setSaving(false);
             if (saved) setDirty(false);

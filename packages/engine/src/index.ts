@@ -1,7 +1,9 @@
-import { serializeWorkspace } from "./workspace.js";
+import { serializeWorkspace, type WorkspaceSnapshot } from "./workspace.js";
 export {
   serializeWorkspace,
   workspaceByteLimit,
+  parseWorkspace,
+  type WorkspaceSnapshot,
   type WorkspaceInput,
 } from "./workspace.js";
 import { Presentation, type UIAdapters } from "./adapters.js";
@@ -94,6 +96,7 @@ export interface MountOptions {
   display?: CardOptions;
   navigation?: Navigation;
   history?: HistoryOptions;
+  workspace?: WorkspaceSnapshot;
 }
 /** Owns one graph and, when mounted, one canvas. */
 export class Unravel {
@@ -217,6 +220,7 @@ export class Unravel {
   #theme: Theme;
   #renderer: CanvasRenderer | null = null;
 
+  readonly #initial?: WorkspaceSnapshot["viewport"];
   readonly #navigation: Navigation | undefined;
   readonly #display: CardOptions | undefined;
   constructor({
@@ -226,13 +230,16 @@ export class Unravel {
     display,
     navigation,
     history,
+    workspace,
   }: MountOptions = {}) {
     this.ui = new Presentation(this, this.#workspace.signal, adapters);
     this.#graph = new GraphSession(
       history,
       () => this.#renderer?.captureLayout(),
       (token, direction) => this.#expansions.replay(token, direction),
+      workspace,
     );
+    if (workspace) this.#initial = { ...workspace.viewport };
     this.#display = display;
     this.#navigation = navigation;
     this.#container = container ?? null;
@@ -270,6 +277,7 @@ export class Unravel {
         read: () => this.#graph.snapshot(),
       },
       this.#navigation,
+      this.#initial,
     );
     bindPresentation(
       this,

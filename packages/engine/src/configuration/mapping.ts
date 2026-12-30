@@ -9,7 +9,7 @@ import { member, reservedKey, resolvePath } from "./path.js";
 import type { ResultMapping } from "./references.js";
 
 const encoder = new TextEncoder();
-const maxRecordBytes = 1024 * 1024;
+export const maxRecordBytes = 1024 * 1024;
 
 interface MappingTypes {
   entities: Readonly<Record<string, { id: string }>>;
@@ -72,7 +72,7 @@ function select(
   return record;
 }
 
-function readId(
+export function readId(
   record: Record<string, unknown>,
   field: string,
   row: number,

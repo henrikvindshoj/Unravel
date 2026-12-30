@@ -1,35 +1,53 @@
-import { workspaceByteLimit } from "@unravel/engine";
+import { configuration as demo } from "./demo/preview";
+import {
+  parseWorkspace,
+  type WorkspaceSnapshot,
+  workspaceByteLimit,
+} from "@unravel/engine";
 import { useEffect, useRef, useState } from "react";
 import ui from "./Configuration.module.css";
 
-// Preview only. Never mount records or dispatch requests from an unverified snapshot.
-async function readSummary(file: File) {
+// The bundled offline connector only implements the banking fixture's routes.
+function canonical(data: unknown) {
+  return JSON.stringify(data, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, value[key]]),
+        )
+      : value,
+  );
+}
+async function readWorkspace(file: File) {
   if (file.size > workspaceByteLimit)
     throw new Error("Choose a workspace up to 16 MiB.");
-  const data = JSON.parse(await file.text());
+  const data = parseWorkspace(await file.text(), ["mock"]);
   if (
-    data?.version !== "1.0" ||
-    typeof data.name !== "string" ||
-    !data.name.trim() ||
-    typeof data.configuration?.name !== "string" ||
-    !Array.isArray(data.entities) ||
-    !Array.isArray(data.relationships) ||
-    !data.viewport ||
-    typeof data.savedAt !== "string"
+    Object.values(data.configuration.apis).some(
+      (api) => api.connector === "mock",
+    ) &&
+    canonical(data.configuration) !== canonical(demo)
   )
-    throw new Error("Choose a version 1.0 Unravel workspace.");
-  return {
-    name: data.name,
-    config: data.configuration.name,
-    entities: data.entities.length,
-    links: data.relationships.length,
-  };
+    throw new Error(
+      "The offline connector requires the bundled banking configuration.",
+    );
+  return data;
 }
 
-export function WorkspaceReview({ onClose }: { onClose: () => void }) {
+export function WorkspaceReview({
+  onClose,
+  onOpen,
+  dirty = false,
+  replacing = false,
+}: {
+  onClose: () => void;
+  onOpen: (data: WorkspaceSnapshot) => void;
+  dirty?: boolean;
+  replacing?: boolean;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [summary, setSummary] =
-    useState<Awaited<ReturnType<typeof readSummary>>>();
+  const [summary, setSummary] = useState<WorkspaceSnapshot>();
   const [problem, setProblem] = useState("");
   const [reading, setReading] = useState(false);
   useEffect(() => {
@@ -42,7 +60,7 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
     setReading(true);
     setProblem("");
     try {
-      setSummary(await readSummary(file));
+      setSummary(await readWorkspace(file));
     } catch (error) {
       setProblem(
         error instanceof SyntaxError
@@ -60,6 +78,7 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
       ref={ref}
       className={ui.dialog}
       aria-labelledby="workspace-title"
+      onKeyDown={(e) => e.stopPropagation()}
       onCancel={(e) => {
         e.preventDefault();
         e.currentTarget.close();
@@ -68,8 +87,8 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
     >
       <h2 id="workspace-title">Open workspace</h2>
       <p>
-        Review a local .unravel file up to 16 MiB. This preview shows the file
-        summary only. Restoring the graph is not available yet.
+        Choose a local .unravel file up to 16 MiB. Opening restores the saved
+        graph offline without contacting any APIs.
       </p>
       <label className={ui.file}>
         Workspace file
@@ -79,7 +98,6 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
           disabled={reading}
           onChange={(event) => {
             const file = event.target.files?.[0];
-            event.target.value = "";
             if (file) void review(file);
           }}
         />
@@ -96,18 +114,36 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
           <dl>
             <div>
               <dt>Configuration</dt>
-              <dd>{summary.config}</dd>
+              <dd>{summary.configuration.name}</dd>
             </div>
             <div>
               <dt>Entities</dt>
-              <dd>{summary.entities}</dd>
+              <dd>{summary.entities.length}</dd>
             </div>
             <div>
               <dt>Connections</dt>
-              <dd>{summary.links}</dd>
+              <dd>{summary.relationships.length}</dd>
+            </div>
+            <div>
+              <dt>API origins</dt>
+              <dd>
+                {Object.values(summary.configuration.apis)
+                  .map((api) =>
+                    api.connector === "mock"
+                      ? "Offline demo"
+                      : new URL(api.baseUrl).origin,
+                  )
+                  .join(", ")}
+              </dd>
             </div>
           </dl>
         </div>
+      )}
+      {summary && replacing && (
+        <p className={dirty ? ui.error : ui.note}>
+          {dirty ? "Unsaved changes will be lost. " : ""}Replacing this
+          workspace clears undo history and session credentials.
+        </p>
       )}
       <div className={ui.actions}>
         <button
@@ -118,6 +154,17 @@ export function WorkspaceReview({ onClose }: { onClose: () => void }) {
         >
           Close
         </button>
+        {summary && (
+          <button
+            className={ui.primary}
+            onClick={() => {
+              ref.current?.close();
+              onOpen(summary);
+            }}
+          >
+            {replacing ? "Replace workspace" : "Restore workspace"}
+          </button>
+        )}
       </div>
     </dialog>
   );
