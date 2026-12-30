@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
+  validateConfiguration,
   minZoom,
   maxZoom,
   type CardDescription,
@@ -8,7 +9,12 @@ import {
   type Theme,
   type GraphEdit,
 } from "@unravel/engine";
-import { bankingPreview, cards, relationships } from "./demo/preview";
+import {
+  bankingPreview,
+  cards,
+  relationships,
+  configuration,
+} from "./demo/preview";
 import { Workspace } from "./Workspace";
 import css from "./App.module.css";
 
@@ -18,7 +24,36 @@ const sceneHeights: Record<string, number> = {
   "Parallel transfers": 580,
   "Customer hub": 740,
 };
+function initialTheme(): Theme {
+  return new URLSearchParams(location.search).get("theme") === "light"
+    ? "light"
+    : "dark";
+}
 export function Banking() {
+  const [errors] = useState(() => validateConfiguration(configuration));
+  if (!errors.length) return <BankingGraph />;
+  return (
+    <main className={css.shell} data-theme={initialTheme()}>
+      <section className={css.problem} role="alert">
+        <h1>Banking preview unavailable</h1>
+        <p>
+          Correct these fields in the banking configuration and rebuild the
+          preview.
+        </p>
+        <ul>
+          {errors.map(({ path, message }, index) => (
+            <li key={index}>
+              <code>{path}</code> {message}
+            </li>
+          ))}
+        </ul>
+        <a href="./">Back to home</a>
+      </section>
+    </main>
+  );
+}
+
+function BankingGraph() {
   const [{ views, results }] = useState(bankingPreview);
   const [index, select] = useState(0);
   const view = views[index]!;
@@ -39,11 +74,7 @@ export function Banking() {
     motion.addEventListener("change", change);
     return () => motion.removeEventListener("change", change);
   }, [motion]);
-  const [theme, setTheme] = useState<Theme>(
-    new URLSearchParams(location.search).get("theme") === "light"
-      ? "light"
-      : "dark",
-  );
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [query, search] = useState("");
   const [selected, inspect] = useState<
     CardDescription | RelationshipDescription
@@ -579,7 +610,7 @@ export function Banking() {
           {"from" in selected ? (
             <>
               <small>
-                {selected.key.type === "Return path"
+                {selected.key.type === "ReturnPath"
                   ? "Return path · " + selected.key.id
                   : payment
                     ? "Direct payment"

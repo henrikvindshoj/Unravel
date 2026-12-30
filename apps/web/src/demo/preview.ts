@@ -6,20 +6,14 @@ import {
   type Point,
 } from "@unravel/engine";
 import { createBankingFixture } from "./banking";
-import cards from "./cards.json";
-import styles from "./relationships.json";
-export { cards };
-export const relationships: Record<string, RelationshipConfig> =
-  Object.fromEntries(
-    Object.entries(styles).map(([type, config]) => {
-      if (config.style !== "solid" && config.style !== "dashed")
-        throw new Error("Invalid relationship style for " + type);
-      return [
-        type,
-        { ...config, style: config.style } satisfies RelationshipConfig,
-      ];
-    }),
-  );
+import configuration from "./preview.json";
+export { configuration };
+export const cards = configuration.entities;
+// JSON imports widen literal styles to strings. Banking validates them before mount.
+export const relationships = configuration.relationships as Record<
+  string,
+  RelationshipConfig
+>;
 
 // Only the initial selection and layout guides are curated. Edges come from records.
 const layouts: Record<string, [string, number, number][]> = {
@@ -70,7 +64,11 @@ export function bankingPreview() {
     records.set(record.id, { key: { type, id: record.id }, record });
   }
   const links: Relationship[] = [];
-  function connect(type: string, from: string, to: string) {
+  function connect(
+    type: keyof typeof configuration.relationships,
+    from: string,
+    to: string,
+  ) {
     links.push({
       key: { type, id: from + "-" + to },
       from: records.get(from)!.key,
@@ -87,11 +85,11 @@ export function bankingPreview() {
   for (const row of data.customers) {
     add("customer", row);
     connect("Uses", row.id, row.deviceId);
-    connect("Lives at", row.id, row.addressId);
+    connect("LivesAt", row.id, row.addressId);
   }
   for (const row of data.companies) {
     add("company", row);
-    connect("Located at", row.id, row.addressId);
+    connect("LocatedAt", row.id, row.addressId);
   }
   const owners = new Map(data.accounts.map((a) => [a.id, a.ownerIds]));
   for (const row of data.accounts) {
@@ -109,7 +107,7 @@ export function bankingPreview() {
     for (const id of owners.get(row.senderAccountId)!)
       connect("Sent", id, row.id);
     for (const id of owners.get(row.receiverAccountId)!)
-      connect("Paid to", row.id, id);
+      connect("PaidTo", row.id, id);
   }
   // Project the same payment records directly between customers for this view.
   // The return path is an aggregate of two payments, never a new transaction.
@@ -134,7 +132,7 @@ export function bankingPreview() {
   const outgoing = transfers.find((t) => t.from.id === alice.key.id)!;
   const incoming = transfers.find((t) => t.to.id === alice.key.id)!;
   const roundTrip: Relationship = {
-    key: { type: "Return path", id: outgoing.key.id + " + " + incoming.key.id },
+    key: { type: "ReturnPath", id: outgoing.key.id + " + " + incoming.key.id },
     from: alice.key,
     to: alice.key,
     record: { via: liva.record.name },

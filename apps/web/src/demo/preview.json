@@ -1,0 +1,206 @@
+{
+  "$schema": "../../../../schemas/config.schema.json",
+  "version": "1.0",
+  "name": "Offline banking preview",
+  "apis": {
+    "demo": {
+      "baseUrl": "https://bank.invalid",
+      "authentication": {
+        "type": "none"
+      }
+    }
+  },
+  "entities": {
+    "customer": {
+      "id": "id",
+      "label": "Customer",
+      "icon": "UserRound",
+      "color": "#87b6ff",
+      "title": "{{name}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "city",
+          "label": "City",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "deviceId",
+          "label": "Device",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "addressId",
+          "label": "Address",
+          "card": false,
+          "details": true
+        }
+      ]
+    },
+    "device": {
+      "id": "id",
+      "label": "Device",
+      "icon": "Laptop",
+      "color": "#69e0c3",
+      "title": "{{name}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "users",
+          "label": "Customers",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "serial",
+          "label": "Serial number",
+          "card": true,
+          "details": true
+        }
+      ]
+    },
+    "address": {
+      "id": "id",
+      "label": "Address",
+      "icon": "MapPin",
+      "color": "#efac86",
+      "title": "{{street}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "city",
+          "label": "City",
+          "card": true,
+          "details": true
+        }
+      ]
+    },
+    "company": {
+      "id": "id",
+      "label": "Company",
+      "icon": "Building2",
+      "color": "#69e0c3",
+      "title": "{{name}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "addressId",
+          "label": "Address",
+          "card": true,
+          "details": true
+        }
+      ]
+    },
+    "payment": {
+      "id": "id",
+      "label": "Payment",
+      "icon": "ArrowRightLeft",
+      "color": "#f4c675",
+      "title": "{{currency}} {{amount}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "senderAccountId",
+          "label": "From",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "receiverAccountId",
+          "label": "To",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "date",
+          "label": "Date",
+          "card": false,
+          "details": true
+        }
+      ]
+    },
+    "account": {
+      "id": "id",
+      "label": "Account",
+      "icon": "Landmark",
+      "color": "#c2a4ff",
+      "title": "{{owners}}",
+      "subtitle": "{{id}}",
+      "properties": [
+        {
+          "field": "currency",
+          "label": "Currency",
+          "card": true,
+          "details": true
+        },
+        {
+          "field": "ownerList",
+          "label": "Owners",
+          "card": true,
+          "details": true
+        }
+      ]
+    }
+  },
+  "relationships": {
+    "Transfer": {
+      "label": "{{id}} · DKK {{amount}}",
+      "directed": true,
+      "style": "solid",
+      "color": "#489f90"
+    },
+    "ReturnPath": {
+      "label": "Return via {{via}}",
+      "directed": true,
+      "style": "dashed",
+      "color": "#a68ad5"
+    },
+    "Uses": {
+      "label": "Uses",
+      "directed": false,
+      "style": "dashed"
+    },
+    "LivesAt": {
+      "label": "Lives at",
+      "directed": false,
+      "style": "dashed"
+    },
+    "LocatedAt": {
+      "label": "Located at",
+      "directed": false,
+      "style": "dashed"
+    },
+    "Owns": {
+      "label": "Owns",
+      "directed": true,
+      "style": "solid"
+    },
+    "Sent": {
+      "label": "Sent",
+      "directed": true,
+      "style": "solid",
+      "color": "#489f90"
+    },
+    "PaidTo": {
+      "label": "Paid to",
+      "directed": true,
+      "style": "solid",
+      "color": "#489f90"
+    }
+  },
+  "search": [
+    {
+      "api": "demo",
+      "endpoint": "/customers?q={{query}}",
+      "map": {
+        "entities": {
+          "result": {
+            "type": "customer"
+          }
+        }
+      }
+    }
+  ]
+}

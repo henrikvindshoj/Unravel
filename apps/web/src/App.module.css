@@ -572,3 +572,12 @@
     display: none;
   }
 }
+.problem {
+  max-width: min(540px, 85vw);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.problem code,
+.problem a {
+  color: var(--accent);
+}
