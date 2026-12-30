@@ -10,6 +10,14 @@ export class CommandHistory<T> {
   readonly #maxBytes: number;
   readonly #entries: Uint8Array[] = [];
   #cursor = 0;
+  // A checkpoint is a boundary between commands. -1 means it is unreachable.
+  #checkpoint = 0;
+  markClean() {
+    this.#checkpoint = this.#cursor;
+  }
+  get dirty() {
+    return this.#checkpoint !== this.#cursor;
+  }
   #bytes = 0;
 
   constructor({
@@ -32,23 +40,31 @@ export class CommandHistory<T> {
     };
   }
   clear() {
+    this.#checkpoint = this.dirty ? -1 : 0;
     this.#entries.length = 0;
     this.#cursor = this.#bytes = 0;
   }
   push(command: T) {
-    if (!this.#depth) return false;
+    if (!this.#depth) {
+      this.#checkpoint = -1;
+      return false;
+    }
     const bytes = new TextEncoder().encode(JSON.stringify(command));
     if (bytes.length > this.#maxBytes) {
       // An undo must never jump across an edit we can't reverse.
       this.clear();
+      this.#checkpoint = -1;
       return true;
     }
+    if (this.#checkpoint > this.#cursor) this.#checkpoint = -1;
     for (const discarded of this.#entries.splice(this.#cursor))
       this.#bytes -= discarded.length;
     this.#entries.push(bytes);
     this.#bytes += bytes.length;
-    while (this.#entries.length > this.#depth || this.#bytes > this.#maxBytes)
+    while (this.#entries.length > this.#depth || this.#bytes > this.#maxBytes) {
       this.#bytes -= this.#entries.shift()!.length;
+      if (this.#checkpoint >= 0) this.#checkpoint--;
+    }
     this.#cursor = this.#entries.length;
     return false;
   }

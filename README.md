@@ -2,6 +2,16 @@
 
 Discover how things connect. Unravel is a desktop browser graph explorer for investigators, analysts and people working with linked records.
 
+## Start exploring
+
+The [home screen](docs/images/start-dark.png) starts without a graph or external requests. Use Tab to move between controls and Enter to choose a starting point. Escape closes a dialog.
+
+- **Load configuration** reviews a local JSON file or a public HTTPS URL before opening an empty graph.
+- **Open workspace** previews a local version 1.0 `.unravel` file up to 16 MiB. It shows the workspace and configuration names and counts of entities and connections. Full validation and graph restoration are planned for milestone 6.
+- **Open banking preview** loads synthetic data locally and carries over the [selected theme](docs/images/start-light.png).
+
+After a graph or layout edit, switching scenarios or going home asks whether to [discard changes](docs/images/discard-dark.png). Choose **Keep editing** or press Escape to stay. Reloading or closing the tab can also trigger a browser warning. Returning to the original history position clears the warning. Selection, inspection, zoom and panning do not count as edits.
+
 ## Try the production banking preview
 
 Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Search opens details without changing the graph. The preview runs locally without API requests.
@@ -46,7 +56,7 @@ In **Customer hub**, Henrik stays in the centre while two accounts, a device, an
 
 Choose **Load configuration** on the home screen or in the **Unravel** menu of the banking preview. Select [banking.json](configurations/banking.json) or [github.json](configurations/github.json) from a local checkout, or enter a public HTTPS link to a JSON file and select **Review URL**.
 
-Review the names and version. **Open workspace** starts a new empty graph. **Replace workspace** clears the current graph and history after confirmation. Cancel or press Escape to keep the current workspace. Invalid documents and failed downloads leave it intact.
+Review the names and version. **Start empty workspace** starts a new empty graph. **Replace workspace** clears the current graph and history after confirmation. Cancel or press Escape to keep the current workspace. Invalid documents and failed downloads leave it intact.
 
 To try API access, open [banking-access.json](configurations/banking-access.json) in a fresh workspace. Use fictitious values only. Choose **Set token** or **Set key**, check the API and destination, then choose **Use for session**. No request is sent. **Forget** clears one value. Replacing the workspace or reloading clears both.
 

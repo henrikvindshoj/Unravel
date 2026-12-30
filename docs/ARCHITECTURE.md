@@ -27,6 +27,10 @@ Use strict TypeScript, pnpm workspaces, Vite, CSS Modules and custom properties.
 7. Save a [workspace](../schemas/workspace.schema.json) from a whitelist of graph fields. Validate unique keys, endpoint integrity, finite coordinates, viewport and versions in a temporary state before swapping. Preserve raw entity and edge values for inspection subject to credential exclusion. Refuse unknown versions. Clear history, abort outstanding requests and never authenticate on open.
 8. Refresh existing records through declared refresh actions on explicit request. Preserve positions. Report records without refresh mappings as skipped. Retain deleted or inaccessible records until the user removes them. Do not fetch unrelated neighbours.
 
+## Empty start and unsaved changes
+
+The home screen mounts no engine. A local workspace summary reads only the names and counts for display and never applies the embedded configuration or graph. The banking preview marks its seeded history position with `engine.graph.markClean()`. Read `engine.graph.dirty` after a command or replay. It tracks graph and layout commands, including branches and eviction, without storing another snapshot. Marking a position clean preserves undo and redo. An edit that exceeds history limits still needs a warning.
+
 ## Boundaries
 
 Data never enters an HTML interpreter. Treat JSON as untrusted. Files include sensitive business records even when authentication values are absent. Review [security](../SECURITY.md), [integration contracts](integration/README.md) and [testing](TESTING.md).

@@ -27,6 +27,7 @@ import { recoveryExample } from "./demo/recovery";
 import { ConfigurationDialog } from "./ConfigurationDialog";
 import { Workspace } from "./Workspace";
 import css from "./App.module.css";
+import ui from "./Configuration.module.css";
 
 const sceneHeights: Record<string, number> = {
   "Common recipient": 684,
@@ -69,6 +70,40 @@ export function Banking({ onReplace }: BankingProps) {
 }
 
 function BankingGraph({ onReplace }: BankingProps) {
+  const [leaving, leave] = useState<number | "home">();
+  const [dirty, setDirty] = useState(false);
+  const leavingDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (leaving === undefined) return;
+    const dialog = leavingDialog.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [leaving]);
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(e: BeforeUnloadEvent) {
+      if (!graph.current?.graph.dirty) return;
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function navigate(destination: number | "home", confirmed = false) {
+    if (destination === index) return;
+    if (!confirmed && graph.current?.graph.dirty) {
+      leave(destination);
+      return;
+    }
+    leave(undefined);
+    if (destination === "home") {
+      graph.current?.graph.markClean();
+      window.location.assign("./");
+    } else {
+      select(destination);
+      close();
+    }
+  }
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [{ views, results, connector }] = useState(bankingPreview);
   const [index, select] = useState(0);
@@ -179,6 +214,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     });
     graph.current = engine;
     const sync = () => {
+      setDirty(engine.graph.dirty);
       const snapshot = engine.graph.snapshot();
       setTimeline({
         ...engine.graph.history,
@@ -213,6 +249,8 @@ function BankingGraph({ onReplace }: BankingProps) {
       }
       engine.graph.batch(first);
       engine.graph.batch(rest);
+      engine.graph.markClean();
+      sync();
     });
     sync();
     engine.on("historyChanged", sync);
@@ -361,7 +399,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
-    if (loadingConfig) return;
+    if (loadingConfig || leaving !== undefined) return;
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
@@ -385,7 +423,7 @@ function BankingGraph({ onReplace }: BankingProps) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [loadingConfig]);
+  }, [loadingConfig, leaving]);
   return (
     <main
       className={css.shell}
@@ -434,6 +472,7 @@ function BankingGraph({ onReplace }: BankingProps) {
       />
       <header className={css.header}>
         <Workspace
+          onHome={() => navigate("home")}
           onLoad={() => setLoadingConfig(true)}
           onFit={fit}
           onSearch={() => searchBar.current?.focus()}
@@ -728,10 +767,7 @@ function BankingGraph({ onReplace }: BankingProps) {
           <button
             key={v.name}
             aria-pressed={i === index}
-            onClick={() => {
-              select(i);
-              close();
-            }}
+            onClick={() => navigate(i)}
           >
             {v.name}
           </button>
@@ -789,8 +825,46 @@ function BankingGraph({ onReplace }: BankingProps) {
           )}{" "}
         </aside>
       )}
+      {leaving !== undefined && (
+        <dialog
+          ref={leavingDialog}
+          className={ui.dialog}
+          aria-labelledby="discard-title"
+          onKeyDown={(e) => e.stopPropagation()}
+          onCancel={(e) => {
+            e.preventDefault();
+            e.currentTarget.close();
+            leave(undefined);
+          }}
+        >
+          <h2 id="discard-title">Discard unsaved changes?</h2>
+          <p>
+            {leaving === "home"
+              ? "Going home"
+              : "Switching to " + views[leaving]!.name}{" "}
+            will discard your changes to {view.name} and its undo history.
+          </p>
+          <div className={ui.actions}>
+            <button
+              onClick={() => {
+                leavingDialog.current?.close();
+                leave(undefined);
+              }}
+            >
+              Keep editing
+            </button>
+            <button
+              className={ui.primary}
+              onClick={() => navigate(leaving, true)}
+            >
+              Discard changes
+            </button>
+          </div>
+        </dialog>
+      )}
       {loadingConfig && (
         <ConfigurationDialog
+          dirty={dirty}
           current={configuration.name}
           onCancel={() => setLoadingConfig(false)}
           onApply={(config) => onReplace(config, theme)}
@@ -1003,12 +1077,16 @@ function Expansion({
       );
       const additions = await prepareAdditions(engine, entities, source);
       if (request !== batch.current || graph.current !== engine) return;
-      const edits: GraphEdit[] = additions.map((entity) => ({
-        operation: "upsertEntity",
-        entity,
-      }));
+      // Re-discovering visible demo records must not create unsaved work.
+      const edits: GraphEdit[] = additions
+        .filter((entity) => !engine.graph.getEntity(entity.key))
+        .map((entity) => ({
+          operation: "upsertEntity",
+          entity,
+        }));
       for (const relationship of relationships)
-        edits.push({ operation: "upsertRelationship", relationship });
+        if (!engine.graph.getRelationship(relationship))
+          edits.push({ operation: "upsertRelationship", relationship });
       if (edits.length) {
         const before = engine.graph.entityKeys().length;
         engine.graph.batch(edits);
