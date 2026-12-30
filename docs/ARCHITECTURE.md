@@ -81,6 +81,12 @@ The renderer clips centre lines to rounded card outlines and skips segments with
 
 A single link between different cards stays straight. The renderer groups parallel links by unordered typed endpoints and sorts by source and typed relationship key. Record refreshes and input reordering preserve the curves. Changing the set of links between two cards can redistribute that group. Each quadratic curve meets the rounded card edges along its endpoint tangents. Self-loops use two anchors along the top edge and stack above the card. Labels sit at the curve midpoint. Picking recursively subdivides the same curve using a zoom-dependent error bound.
 
+### Graph change animation
+
+Graph changes drive short fades in the existing canvas frame loop. The renderer retains the last measured geometry for removed cards and lines for 180 ms. These shapes are excluded from picking, layout and fit. Entries fade in over 240 ms. Reversing an edit during a fade continues from its current opacity.
+
+The session emits discovery only for a newly inserted relationship whose two endpoints existed before the transaction. Updates and history replay skip discovery. When both endpoints were present in the previous scene, the renderer highlights that exact link and caption for 1.25 seconds. Discovery never initiates a request. Reduced motion, pause, layout replay and disposal clear transient effects.
+
 ### Force layout
 
 Set `display.physics` to `{ seed: 42 }` to opt a card scene into the D3 layout. Without physics the existing position callback or grid supplies exact coordinates. With physics the callback supplies soft targets, which keep the banking scenarios recognisable. Unconstrained additions start near an existing neighbour when possible. A typed ID identifies each private particle. Graph records never receive D3 position or velocity fields.

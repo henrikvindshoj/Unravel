@@ -231,9 +231,13 @@ export class Unravel {
       throw new Error("Cannot initialize a disposed Unravel instance");
     if (this.#renderer) return;
     // The initial snapshot already includes all pre-mount edits.
-    this.#graph.on("graphChanged", ({ restoredLayout }) =>
-      this.#renderer?.invalidate(restoredLayout),
+    this.#graph.on("graphChanged", (event) =>
+      this.#renderer?.invalidate(event),
     );
+    if (this.#display)
+      this.#graph.on("relationshipDiscovered", ({ relationship }) =>
+        this.#renderer?.discover(relationship),
+      );
     this.#graph.on("layoutChanged", ({ cards, undo }) =>
       this.#renderer?.applyLayout(cards, undo),
     );

@@ -1,3 +1,6 @@
+import { GraphMotion } from "./motion.js";
+import type { GraphEvents } from "../core/session.js";
+import type { RelationshipKey } from "../core/graph.js";
 import type { LayoutCommand, Placement } from "../core/edits.js";
 import { GraphBounds, zoomAt, type Navigation } from "./camera.js";
 import { identity } from "./routes.js";
@@ -87,9 +90,21 @@ export class CanvasRenderer {
         after: before.map((card) => ({ ...card, pinned })),
       });
   }
+  readonly #effects = new GraphMotion();
+  readonly #preference: MediaQueryList | undefined;
+  get #skipEffects() {
+    return (
+      this.physicsPaused ||
+      (this.#motionOverride ??
+        this.source?.physics?.reducedMotion ??
+        this.navigation?.reducedMotion ??
+        this.#preference?.matches)
+    );
+  }
   #motionOverride: boolean | undefined;
   setReducedMotion(reduce: boolean) {
     this.#motionOverride = reduce;
+    if (reduce) this.#effects.clear();
     if (reduce && this.#fit) this.#fit.duration = 0;
     this.#schedule();
   }
@@ -102,11 +117,13 @@ export class CanvasRenderer {
   setPhysicsPaused(paused: boolean) {
     if (!this.#layout || this.physicsPaused === paused) return;
     this.#layout.setPaused(paused);
+    if (paused) this.#effects.clear();
     this.#schedule();
   }
   replayLayout() {
     const physics = this.source?.physics;
     if (!physics || this.physicsPaused) return;
+    this.#effects.clear();
     this.#layout?.dispose();
     this.#layout = new ForceLayout(physics.seed, physics.spacing);
     this.invalidate();
@@ -178,6 +195,9 @@ export class CanvasRenderer {
     readonly navigation?: Navigation,
   ) {
     this.#window = container.ownerDocument.defaultView!;
+    this.#preference = this.#window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    );
     if (source?.physics)
       this.#layout = new ForceLayout(
         source.physics.seed,
@@ -275,7 +295,7 @@ export class CanvasRenderer {
     const reduced =
       this.#motionOverride ??
       this.navigation?.reducedMotion ??
-      this.#window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      this.#preference?.matches;
     this.#fit = {
       from: this.camera,
       start: this.#window.performance.now(),
@@ -328,9 +348,15 @@ export class CanvasRenderer {
     this.#theme = theme;
     this.#schedule();
   }
-  invalidate(restoredLayout?: Placement[]) {
-    this.#restore = restoredLayout;
+  discover(key: RelationshipKey) {
+    if (this.#scene && !this.#skipEffects)
+      this.#effects.discover(key, this.#scene);
+  }
+  invalidate(event?: GraphEvents["graphChanged"]) {
+    this.#restore = event?.restoredLayout;
     this.#cancelDrag();
+    if (event && this.#scene && !this.#skipEffects)
+      this.#effects.change(event, this.#scene, this.#window.performance.now());
     this.#dirty = true;
     this.#schedule();
   }
@@ -389,6 +415,9 @@ export class CanvasRenderer {
       this.#settling = active;
       this.source?.physics?.onSettling?.(active);
     }
+    if (this.#skipEffects) this.#effects.clear();
+    const animating = this.#effects.advance(this.#window.performance.now());
+    if (animating) this.#schedule();
     const view = this.viewport;
     const { width, height } = view.size;
     const ratio = this.#window.devicePixelRatio || 1;
@@ -425,6 +454,7 @@ export class CanvasRenderer {
         this.#theme === "light",
         this.#selected,
         this.#hover,
+        animating ? this.#effects : undefined,
       );
       ctx.restore();
       if (this.#box) {
@@ -461,6 +491,7 @@ export class CanvasRenderer {
     this.#disposed = true;
     this.#detach?.();
     this.#fit = undefined;
+    this.#effects.clear();
     this.#layout?.dispose();
     this.#scene = undefined;
     this.#observer.disconnect();

@@ -35,7 +35,7 @@ function cleanup() {
 | historyChanged | Undo and redo availability, retained bytes and an oversized flag after a commit, replay or reset. |
 | graphChanged | A successful edit, batch or replay. Each instance numbers changes from 1. The added, changed and removed arrays contain entity keys or full relationship keys. Removing a card includes incident relationships in the same delta. |
 | entitySelected | The ordered selection changes. The first occurrence of each key is kept. The last unique key is primary, or null when empty. Removal prunes selection after the graph change. |
-| relationshipDiscovered | A new relationship joins two entities already in the store. Its transactionId matches the preceding graphChanged event. Updating the same relationship does not rediscover it. |
+| relationshipDiscovered | A new relationship joins two entities already in the store. Its transactionId matches the preceding graphChanged event. No discovery occurs for links added with a new endpoint, updates, undo or redo. The event never fetches neighbours. |
 | graphError | Invalid input, a missing endpoint or selection, or a failed listener. Only operation and category are emitted. Invalid operations also throw synchronously. |
 
 Writes commit immediately. Notifications run in microtasks in commit order. Each listener gets a copy of the event as recorded at commit time. A snapshot read in a handler may already reflect later writes. An exception or rejected promise from one listener does not stop the others. Error listeners cannot trigger recursive error reports.

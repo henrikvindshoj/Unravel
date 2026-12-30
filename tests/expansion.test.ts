@@ -93,3 +93,24 @@ it("can explicitly reload a completed action after removing a payment", async ()
   engine.undo();
   expect(payments.progress?.loaded).toBe(17);
 });
+
+it("reveals a connection to a visible payment without following it or fetching again on replay", async () => {
+  const { engine, payments, calls } = setup();
+  const payment = { type: "payment", id: "P401" };
+  engine.graph.upsertEntity({ key: payment, record: { id: payment.id } });
+  const discoveries = vi.fn();
+  engine.on("relationshipDiscovered", discoveries);
+  await payments.loadMore();
+  await Promise.resolve();
+  expect(discoveries).toHaveBeenCalledTimes(1);
+  expect(discoveries.mock.calls[0]![0].relationship.to).toEqual(payment);
+  expect(engine.graph.getEntity({ ...parent, id: "U102" })).toBeUndefined();
+  expect(calls.mock.calls.map(([r]) => r.endpoint)).toEqual([
+    "/customers/{{id}}/payments",
+  ]);
+  engine.undo();
+  engine.redo();
+  await Promise.resolve();
+  expect(discoveries).toHaveBeenCalledTimes(1);
+  expect(calls).toHaveBeenCalledTimes(1);
+});
