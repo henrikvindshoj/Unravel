@@ -1,3 +1,4 @@
+import type { Placement } from "../core/edits.js";
 import type { Layout } from "../layout/force.js";
 import { identity, routeRelationships } from "./routes.js";
 import {
@@ -33,9 +34,12 @@ export interface CardOptions {
   position?: (key: GraphKey, index: number) => Point;
 }
 export interface SceneSource extends CardOptions {
+  placement?: (key: GraphKey) => Placement | undefined;
   read: () => { entities: Entity[]; relationships: Relationship[] };
 }
 interface Node {
+  pinned: boolean;
+  target: Point;
   center: Point;
   model: MeasuredCard;
 }
@@ -43,6 +47,7 @@ interface Node {
 export class CardScene {
   readonly #adjacent = new Map<string, Set<string>>();
   readonly nodes: Node[] = [];
+  readonly #byKey = new Map<string, Node>();
   readonly lines: Line[] = [];
   readonly #project: (() => Line | undefined)[] = [];
   readonly #positions: (() => void)[] = [];
@@ -52,7 +57,7 @@ export class CardScene {
     layout?: Layout,
   ) {
     const { entities, relationships } = source.read();
-    const byKey = new Map<string, Node>();
+    const byKey = this.#byKey;
     const columns = Math.ceil(Math.sqrt(entities.length));
     entities.forEach((entity, i) => {
       const { key } = entity;
@@ -81,7 +86,15 @@ export class CardScene {
         ctx.font = font;
         return ctx.measureText(value).width;
       });
-      const node = { center, model };
+      const saved = source.placement?.(key);
+      const pinned = saved?.pinned ?? source.physics?.fixed?.(key) ?? false;
+      const node = {
+        target: center,
+        center:
+          saved && (pinned || !layout) ? { x: saved.x, y: saved.y } : center,
+        model,
+        pinned,
+      };
       byKey.set(id, node);
       this.#adjacent.set(id, new Set([id]));
       if (layout)
@@ -91,11 +104,12 @@ export class CardScene {
       this.nodes.push(node);
     });
     layout?.update(
-      this.nodes.map(({ model, center }) => ({
+      this.nodes.map(({ model, center, target, pinned }) => ({
         id: identity(model.card.key),
         bounds: { width: model.width, height: model.height },
-        fixed: source.physics?.fixed?.(model.card.key) ?? false,
-        ...(source.position ? { target: center } : {}),
+        fixed: pinned,
+        ...(pinned && target !== center ? { pin: center } : {}),
+        ...(source.position ? { target } : {}),
       })),
       relationships.map((l) => ({
         from: identity(l.from),
@@ -129,6 +143,32 @@ export class CardScene {
   }
   reposition() {
     for (const move of this.#positions) move();
+    this.#routes();
+  }
+  placements(keys: GraphKey[]) {
+    const cards: Placement[] = [];
+    for (const key of keys) {
+      const node = this.#byKey.get(identity(key));
+      if (node)
+        cards.push({
+          key,
+          x: node.center.x,
+          y: node.center.y,
+          pinned: node.pinned,
+        });
+    }
+    return cards;
+  }
+  place(cards: Placement[]) {
+    for (const card of cards) {
+      const node = this.#byKey.get(identity(card.key));
+      if (!node) continue;
+      node.center = { x: card.x, y: card.y };
+      node.pinned = card.pinned;
+    }
+    this.#routes();
+  }
+  #routes() {
     this.lines.length = 0;
     for (const project of this.#project) {
       const line = project();
@@ -180,7 +220,7 @@ export class CardScene {
     const near = focus && this.#adjacent.get(focus);
     drawRelationships(ctx, this.lines, light, focus);
     ctx.save();
-    for (const { model, center } of this.nodes) {
+    for (const { model, center, pinned } of this.nodes) {
       if (!view.intersects(center, model)) continue;
       const id = identity(model.card.key);
       ctx.globalAlpha = near && !near.has(id) ? 0.28 : 1;
@@ -199,6 +239,36 @@ export class CardScene {
           cardRadius + pad,
         );
         ctx.stroke();
+      }
+      if (pinned) {
+        ctx.save();
+        ctx.translate(
+          center.x + model.width / 2 - 9,
+          center.y - model.height / 2 + 8,
+        );
+        const scale = Math.min(1.7, 1 / view.zoom);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = light ? "#08765e" : "#69e0c3";
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = light ? "#fff" : "#101317";
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-3, -6);
+        ctx.lineTo(3, -6);
+        ctx.lineTo(3, -2);
+        ctx.lineTo(5, 1);
+        ctx.lineTo(-5, 1);
+        ctx.lineTo(-3, -2);
+        ctx.closePath();
+        ctx.moveTo(0, 1);
+        ctx.lineTo(0, 6);
+        ctx.stroke();
+        ctx.restore();
       }
     }
     ctx.restore();

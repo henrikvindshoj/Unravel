@@ -22,7 +22,7 @@ export function Banking() {
   const [index, select] = useState(0);
   const view = views[index]!;
   const [settling, setSettling] = useState(false);
-  const [replay, setReplay] = useState(0);
+  const [pins, setPins] = useState(0);
   const reducedMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   ).matches;
@@ -97,7 +97,13 @@ export function Banking() {
       },
     });
     setCount(0);
-    engine.on("entitySelected", ({ keys }) => setCount(keys.length));
+    setPins(0);
+    const updatePins = () =>
+      setPins(engine.selectedCards.filter((c) => c.pinned).length);
+    engine.on("entitySelected", ({ keys }) => {
+      setCount(keys.length);
+      updatePins();
+    });
     graph.current = engine;
     const sync = () => {
       const snapshot = engine.graph.snapshot();
@@ -131,6 +137,10 @@ export function Banking() {
     sync();
     engine.on("historyChanged", sync);
     void engine.initialize();
+    engine.on("layoutChanged", () => {
+      updatePins();
+      close();
+    });
     const resize = () => {
       if (manual) return;
       const { top, bottom } = margins();
@@ -159,11 +169,8 @@ export function Banking() {
       engine.dispose();
       graph.current = null;
     };
-  }, [view, replay, reducedMotion]);
-  useEffect(
-    () => graph.current?.setTheme(theme),
-    [theme, view, replay, reducedMotion],
-  );
+  }, [view, reducedMotion]);
+  useEffect(() => graph.current?.setTheme(theme), [theme, view, reducedMotion]);
   function endpoint(id: string) {
     const card = results.find((row) => row.card.key.id === id)!.card;
     return card.title + " · " + id;
@@ -312,15 +319,10 @@ export function Banking() {
           {!reducedMotion && (
             <button
               className={css.layout}
-              disabled={settling || timeline.canRedo}
-              title={
-                timeline.canRedo
-                  ? "Redo all additions to replay the full layout"
-                  : undefined
-              }
+              disabled={settling || !timeline.ids.size}
               onClick={() => {
                 close();
-                setReplay((r) => r + 1);
+                graph.current?.replayLayout();
               }}
             >
               {settling ? "Settling…" : "Replay layout"}
@@ -337,16 +339,22 @@ export function Banking() {
         </button>
       )}
       {count > 0 && (
-        <button
-          className={css.selection}
-          aria-label={"Clear selection, " + count + " selected"}
-          onClick={() => {
-            graph.current?.graph.select([]);
-            close();
-          }}
-        >
-          {count} selected&emsp;×
-        </button>
+        <div className={css.selection}>
+          <button
+            aria-label={"Clear selection, " + count + " selected"}
+            onClick={() => {
+              graph.current?.graph.select([]);
+              close();
+            }}
+          >
+            {count} selected&emsp;×
+          </button>
+          {pins > 0 && (
+            <button onClick={() => graph.current?.unpinSelected()}>
+              Unpin {pins}
+            </button>
+          )}
+        </div>
       )}
       <footer className={css.status}>
         {timeline.ids.size} entities · {timeline.links}{" "}

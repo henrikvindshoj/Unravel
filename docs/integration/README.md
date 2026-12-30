@@ -31,6 +31,7 @@ function cleanup() {
 
 | Event | When it fires |
 |---|---|
+| layoutChanged | The affected cards with typed keys, world coordinates, pin states and a flag indicating an undo. |
 | historyChanged | Undo and redo availability, retained bytes and an oversized flag after a commit, replay or reset. |
 | graphChanged | A successful edit, batch or replay. Each instance numbers changes from 1. The added, changed and removed arrays contain entity keys or full relationship keys. Removing a card includes incident relationships in the same delta. |
 | entitySelected | The ordered selection changes. The first occurrence of each key is kept. The last unique key is primary, or null when empty. Removal prunes selection after the graph change. |
@@ -58,6 +59,10 @@ engine.redo()
 ```
 
 Removal edits take a key and the operation `removeEntity` or `removeRelationship`. A failed batch rolls back without consuming history. Read `engine.graph.history` for `canUndo`, `canRedo` and `bytes`. Undo and redo return false at the ends. Call `engine.graph.clearHistory()` after loading a baseline to keep the graph and discard both directions.
+
+## Moving cards
+
+With card display and navigation enabled, drag a selected card to move and pin the group. Read `engine.selectedCards` for current positions and pin states. Call `engine.unpinSelected()` to release all selected pins in one command. With physics enabled, `engine.replayLayout()` starts the seeded simulation again on the current graph and preserves manual pins.
 
 ## Camera and canvas
 

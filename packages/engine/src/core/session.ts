@@ -6,6 +6,8 @@ import {
   summarize,
   type Delta,
   type GraphEdit,
+  type LayoutCommand,
+  type Placement,
 } from "./edits.js";
 import {
   GraphStore,
@@ -25,6 +27,7 @@ type Operation =
   | "select";
 
 export interface GraphEvents {
+  layoutChanged: { cards: Placement[]; undo: boolean };
   historyChanged: {
     canUndo: boolean;
     canRedo: boolean;
@@ -58,7 +61,7 @@ function linkKey({ key, from, to }: RelationshipKey): RelationshipKey {
 
 /** One mounted engine owns one session. Mutations commit before delivery. */
 export class GraphSession {
-  readonly #history: CommandHistory<Delta[]>;
+  readonly #history: CommandHistory<Delta[] | LayoutCommand>;
   constructor(options?: HistoryOptions) {
     this.#history = new CommandHistory(options);
   }
@@ -67,6 +70,7 @@ export class GraphSession {
   #transaction = 0;
   #disposed = false;
   readonly #listeners: Subscriptions = {
+    layoutChanged: new Set(),
     historyChanged: new Set(),
     graphChanged: new Set(),
     entitySelected: new Set(),
@@ -138,6 +142,17 @@ export class GraphSession {
   }
 
   #publish(changes: Delta[], oversized = false) {
+    for (const { before, after, placement } of changes) {
+      if (before && !after && !("from" in before))
+        this.#placements.delete(
+          JSON.stringify([before.key.type, before.key.id]),
+        );
+      if (after && placement)
+        this.#placements.set(
+          JSON.stringify([after.key.type, after.key.id]),
+          placement,
+        );
+    }
     const transactionId = ++this.#transaction;
     const event: GraphEvents["graphChanged"] = {
       transactionId,
@@ -169,10 +184,40 @@ export class GraphSession {
     this.#emit("historyChanged", { ...this.history, oversized });
   }
 
+  readonly #placements = new Map<string, Placement>();
+  placement(key: GraphKey) {
+    return structuredClone(
+      this.#placements.get(JSON.stringify([key.type, key.id])),
+    );
+  }
+  #place(cards: Placement[], undo: boolean, oversized = false) {
+    for (const card of cards)
+      this.#placements.set(
+        JSON.stringify([card.key.type, card.key.id]),
+        structuredClone(card),
+      );
+    this.#emit("layoutChanged", { cards, undo });
+    this.#emit("historyChanged", { ...this.history, oversized });
+  }
+  commitLayout(command: LayoutCommand) {
+    this.#active();
+    if (!command.after.length) return;
+    for (const card of command.after)
+      if (!this.#store.getEntity(card.key)) return;
+    this.#place(command.after, false, this.#history.push(command));
+  }
+
   #step(direction: "undo" | "redo") {
     this.#active();
     const command = this.#history.step(direction);
     if (!command) return false;
+    if (!Array.isArray(command)) {
+      this.#place(
+        command[direction === "undo" ? "before" : "after"],
+        direction === "undo",
+      );
+      return true;
+    }
     const changes = direction === "undo" ? reverse(command) : command;
     replay(this.#store, changes);
     this.#publish(changes);
@@ -193,6 +238,12 @@ export class GraphSession {
       for (const [i, edit] of edits.entries()) {
         const previous = apply(this.#store, changes, edit);
         if (!i) first = previous;
+      }
+      for (const delta of changes) {
+        if (!delta.after && delta.before && !("from" in delta.before)) {
+          const placement = this.placement(delta.before.key);
+          if (placement) delta.placement = placement;
+        }
       }
       if (changes.length) oversized = this.#history.push(changes);
     } catch (error) {
@@ -285,6 +336,7 @@ export class GraphSession {
     this.#disposed = true;
     for (const listeners of Object.values(this.#listeners)) listeners.clear();
     this.#history.clear();
+    this.#placements.clear();
     this.#selected = [];
     this.#store = new GraphStore();
   }

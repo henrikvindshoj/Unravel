@@ -83,6 +83,12 @@ With physics enabled, the scene passes measured card rectangles to the layout on
 
 A spatial grid limits pair checks to neighbouring cells. After each tick, the layout separates overlapping rectangles along their least overlapping axis, splitting the correction between movable cards. Fixed cards never move, even when two fixed positions conflict. During settling, a dense chain can temporarily overlap. On the final tick, any remaining conflicts are cleared by moving each affected card to the nearest free position along one of the four axis directions. This constraint applies to cards only. It does not reserve space for relationship labels.
 
+### Group dragging and pins
+
+A primary drag over a card takes the current selection when it contains that card, or just the pressed card otherwise. Shift retains rectangle selection and the middle button retains pan. The renderer holds physics during the gesture, applies the same world-space displacement to each starting centre and reroutes links. Lost capture or cancellation discards the preview. The three-pixel threshold keeps ordinary clicks out of history.
+
+Release records one layout command on the graph timeline with each key, centre and pin state before and after the move. A manual pin overrides the initial fixed predicate without changing the spring target. Releasing pins restarts settling. Undo restores the recorded centres without another spring tick and resolves conflicts by moving unpinned neighbours. Replaying the layout preserves pins and the existing timeline.
+
 ### Camera navigation
 
 The renderer owns the camera and shares its frame scheduler between layout and fit. The fit calculation includes measured card rectangles, quadratic curve extrema and relationship labels. It offsets the world centre for asymmetric toolbar margins and follows settling positions. Manual changes cancel the transition. The banking preview preserves a manually adjusted camera across resizes. Fit closes the inspector and search results.

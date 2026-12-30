@@ -1,7 +1,8 @@
+import type { LayoutCommand, Placement } from "../core/edits.js";
 import { GraphBounds, zoomAt, type Navigation } from "./camera.js";
 import { identity } from "./routes.js";
 import { attachGestures, type Rectangle } from "./gestures.js";
-import { ForceLayout, type Layout } from "../layout/force.js";
+import { ForceLayout } from "../layout/force.js";
 import { CardScene, type SceneSource } from "./scene.js";
 import type { GraphKey } from "../core/graph.js";
 import {
@@ -11,6 +12,7 @@ import {
 } from "./viewport.js";
 
 interface InteractiveSource extends SceneSource {
+  commitLayout: (command: LayoutCommand) => void;
   selection: () => GraphKey[];
   select: (keys: GraphKey[]) => void;
 }
@@ -62,7 +64,66 @@ export class CanvasRenderer {
     this.#schedule();
   }
   #scene: CardScene | undefined;
-  readonly #layout?: Layout;
+  #layout?: ForceLayout;
+  #drag: { origin: CameraPoint; before: Placement[] } | undefined;
+
+  selectedCards() {
+    return structuredClone(
+      this.#scene?.placements(this.source?.selection() ?? []) ?? [],
+    );
+  }
+  unpinSelected() {
+    const before = this.selectedCards().filter((card) => card.pinned);
+    if (before.length)
+      this.source?.commitLayout({
+        before,
+        after: before.map((card) => ({ ...card, pinned: false })),
+      });
+  }
+  replayLayout() {
+    const physics = this.source?.physics;
+    if (!physics) return;
+    this.#layout?.dispose();
+    this.#layout = new ForceLayout(physics.seed, physics.spacing);
+    this.invalidate();
+  }
+  applyLayout(cards: Placement[], undo: boolean) {
+    this.#cancelDrag();
+    this.#scene?.place(cards);
+    this.#layout?.place(
+      cards.map((c) => ({ ...c, id: identity(c.key) })),
+      undo,
+    );
+    if (this.#layout && (undo || this.source?.physics?.reducedMotion)) {
+      while (this.#layout.active) this.#layout.tick();
+      this.#scene?.reposition();
+    }
+    this.#schedule();
+  }
+  #cancelDrag() {
+    if (!this.#drag) return;
+    this.#scene?.place(this.#drag.before);
+    this.#drag = undefined;
+    this.#schedule();
+  }
+  #moveCards(point: CameraPoint, commit: boolean) {
+    if (!this.#drag || !this.source) return;
+    const { before, origin } = this.#drag;
+    const end = this.viewport.screenToWorld(point);
+    const after = before.map((card) => ({
+      ...card,
+      x: card.x + (end.x - origin.x),
+      y: card.y + (end.y - origin.y),
+      pinned: commit || card.pinned,
+    }));
+    this.#scene?.place(after);
+    if (commit) {
+      this.#drag = undefined;
+      this.source.select(before.map((c) => c.key));
+      this.source.commitLayout({ before, after });
+    }
+    this.#schedule();
+  }
   #settling = false;
   readonly #detach?: () => void;
   #fit: { from: Camera; start: number; duration: number } | undefined;
@@ -130,8 +191,25 @@ export class CanvasRenderer {
           this.setCamera({ x: x - dx / zoom, y: y - dy / zoom, zoom });
         },
         zoom: (factor, point) => this.zoomBy(factor, point),
-        background: (point) =>
-          !this.cardAt(point) && !this.relationshipAt(point),
+        target: (point) =>
+          this.cardAt(point)
+            ? "card"
+            : this.relationshipAt(point)
+              ? "link"
+              : "background",
+        startCard: (point) => {
+          const key = this.cardAt(point)?.key;
+          if (!key || !this.#scene || !source) return;
+          this.#fit = undefined;
+          const keys = source.selection();
+          const before = this.#scene.placements(
+            keys.some((k) => identity(k) === identity(key)) ? keys : [key],
+          );
+          this.#drag = { origin: this.viewport.screenToWorld(point), before };
+        },
+        moveCard: (point) => this.#moveCards(point, false),
+        endCard: (point) =>
+          point ? this.#moveCards(point, true) : this.#cancelDrag(),
       });
     this.#observer = new ResizeObserver(this.#paint);
     this.#observer.observe(canvas);
@@ -218,6 +296,7 @@ export class CanvasRenderer {
     this.#schedule();
   }
   invalidate() {
+    this.#cancelDrag();
     this.#dirty = true;
     this.#schedule();
   }
@@ -225,7 +304,12 @@ export class CanvasRenderer {
     if (this.#disposed || this.#frame !== null) return;
     this.#frame = this.#window.requestAnimationFrame(() => {
       this.#frame = null;
-      if (!this.#disposed && !this.#dirty && this.#layout?.active) {
+      if (
+        !this.#disposed &&
+        !this.#drag &&
+        !this.#dirty &&
+        this.#layout?.active
+      ) {
         this.#layout.tick();
         this.#scene?.reposition();
       }
@@ -256,7 +340,7 @@ export class CanvasRenderer {
     }
     this.#advanceFit();
     const active = this.#layout?.active ?? false;
-    if (active) this.#schedule();
+    if (active && !this.#drag) this.#schedule();
     if (active !== this.#settling) {
       this.#settling = active;
       this.source?.physics?.onSettling?.(active);

@@ -151,3 +151,29 @@ it("keeps the original order through repeated redo and partial rewind", () => {
   graph.undo();
   expect(graph.snapshot()).toEqual(original);
 });
+
+it("shares graph history with group moves and restores pins across removal", () => {
+  const graph = new GraphSession();
+  graph.batch(seed);
+  const before = [
+    { key: a, x: -20, y: 90, pinned: true },
+    { key: b, x: 12, y: -60, pinned: false },
+  ];
+  const after = before.map((card) => ({
+    ...card,
+    x: card.x + 98,
+    y: card.y - 10,
+    pinned: true,
+  }));
+  graph.commitLayout({ before, after });
+  graph.removeEntity(a);
+  expect(graph.placement(a)).toBeUndefined();
+  graph.undo();
+  expect(graph.placement(a)).toEqual(after[0]);
+  graph.undo();
+  expect([graph.placement(a), graph.placement(b)]).toEqual(before);
+  graph.redo();
+  expect([graph.placement(a), graph.placement(b)]).toEqual(after);
+  graph.commitLayout({ before: after, after: before });
+  expect(graph.redo()).toBe(false);
+});

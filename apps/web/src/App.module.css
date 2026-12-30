@@ -345,12 +345,22 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;
+  display: flex;
+  overflow: hidden;
+}
+.selection button {
   font: 600 13px system-ui;
+  color: inherit;
+  background: transparent;
+  border: none;
   padding: 9px 13px;
   cursor: pointer;
 }
-.selection:hover {
-  border-color: var(--accent);
+.selection button + button {
+  border-left: 1px solid var(--border);
+}
+.selection button:hover {
+  background: var(--border);
 }
 .history {
   display: flex;

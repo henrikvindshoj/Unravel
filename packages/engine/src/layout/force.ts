@@ -17,6 +17,7 @@ interface Vertex {
   target?: Point;
   bounds?: Bounds;
   fixed?: boolean;
+  pin?: Point;
 }
 interface Edge {
   from: string;
@@ -89,13 +90,15 @@ export class ForceLayout implements Layout {
       const parent = parents.get(vertex.id);
       const angle = existing ? 0 : this.#random() * Math.PI * 2;
       const radius = parent ? 72 : Math.sqrt(next.size + 1) * 55;
-      const { target, fixed } = vertex;
+      const { target, fixed, pin } = vertex;
       const x =
+        pin?.x ??
         existing?.x ??
         (target
           ? target.x * 0.88
           : (parent?.x ?? 0) + radius * Math.cos(angle));
       const y =
+        pin?.y ??
         existing?.y ??
         (target
           ? target.y * 0.88
@@ -106,8 +109,8 @@ export class ForceLayout implements Layout {
         y,
         vx: existing?.vx ?? 0,
         vy: existing?.vy ?? 0,
-        fx: fixed ? (target?.x ?? x) : null,
-        fy: fixed ? (target?.y ?? y) : null,
+        fx: fixed ? (pin?.x ?? target?.x ?? x) : null,
+        fy: fixed ? (pin?.y ?? target?.y ?? y) : null,
       });
     }
     this.#particles = next;
@@ -139,6 +142,34 @@ export class ForceLayout implements Layout {
     separateCards(this.#simulation.nodes(), this.gap, false);
   }
 
+  place(
+    cards: readonly (Point & { id: string; pinned: boolean })[],
+    undo: boolean,
+  ) {
+    for (const { id, x, y, pinned } of cards) {
+      const p = this.#particles.get(id);
+      if (!p) continue;
+      Object.assign(p, {
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        fixed: pinned,
+        fx: pinned ? x : null,
+        fy: pinned ? y : null,
+      });
+    }
+    // An inverse restores exact positions, without a spring tick shifting them.
+    this.#simulation.alpha(undo ? 0 : 1);
+    if (undo) {
+      // A neighbour may have settled into the space a dragged card vacated.
+      const restored = new Set(cards.map((c) => c.id));
+      const bodies = this.#simulation
+        .nodes()
+        .map((p) => (restored.has(p.id) ? { ...p, fixed: true } : p));
+      separateCards(bodies, this.gap, true);
+    }
+  }
   position(id: string) {
     const { x, y } = this.#particles.get(id)!;
     return { x, y };

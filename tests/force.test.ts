@@ -74,3 +74,19 @@ it("repels disconnected nodes and uses one spring per pair across directions and
     run([link]),
   );
 });
+
+it("holds manual pins away from the original spring target and releases them", () => {
+  const layout = new ForceLayout(42);
+  const pin = { x: 170, y: 210 };
+  const target = { x: 0, y: 0 };
+  layout.update([{ id: "a", target, fixed: true, pin }], []);
+  settle(layout);
+  expect(layout.position("a")).toEqual(pin);
+  layout.place([{ id: "a", ...pin, pinned: false }], false);
+  settle(layout);
+  expect(layout.position("a")).not.toEqual(pin);
+  layout.place([{ id: "a", ...pin, pinned: true }], true);
+  expect(layout.active).toBe(false);
+  expect(layout.position("a")).toEqual(pin);
+  layout.dispose();
+});
