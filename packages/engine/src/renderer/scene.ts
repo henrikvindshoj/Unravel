@@ -1,3 +1,4 @@
+import type { GraphMotion } from "./motion.js";
 import type { Placement } from "../core/edits.js";
 import type { Layout } from "../layout/force.js";
 import { identity, routeRelationships } from "./routes.js";
@@ -143,6 +144,9 @@ export class CardScene {
     }
     this.reposition();
   }
+  has(key: GraphKey) {
+    return this.#byKey.has(identity(key));
+  }
   reposition() {
     for (const move of this.#positions) move();
     this.#routes();
@@ -216,19 +220,29 @@ export class CardScene {
     light: boolean,
     selected: ReadonlySet<string>,
     pointer?: Point,
+    motion?: GraphMotion,
   ) {
     const card = pointer && this.hit(view.screenToWorld(pointer));
     const focus = card && identity(card.key);
     const near = focus && this.#adjacent.get(focus);
-    drawRelationships(ctx, this.lines, light, focus);
+    if (motion?.lines.size)
+      drawRelationships(ctx, [...motion.lines.values()], light, focus, motion);
+    drawRelationships(ctx, this.lines, light, focus, motion);
     ctx.save();
+    if (motion)
+      for (const [id, { model, center }] of motion.cards) {
+        if (!view.intersects(center, model)) continue;
+        ctx.globalAlpha = motion.opacity(id);
+        drawCard(ctx, model, center, light);
+      }
     for (const { model, center, pinned } of this.nodes) {
       if (!view.intersects(center, model)) continue;
       const id = identity(model.card.key);
-      ctx.globalAlpha = near && !near.has(id) ? 0.28 : 1;
+      const alpha = motion?.opacity(id) ?? 1;
+      ctx.globalAlpha = alpha * (near && !near.has(id) ? 0.28 : 1);
       drawCard(ctx, model, center, light);
       if (selected.has(id) || id === focus) {
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = alpha;
         ctx.strokeStyle = light ? "#08765e" : "#69e0c3";
         ctx.lineWidth = (selected.has(id) ? 3 : 1.5) / view.zoom;
         const pad = 3 / view.zoom;

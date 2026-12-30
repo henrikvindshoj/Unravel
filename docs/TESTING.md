@@ -119,3 +119,7 @@ Run `pnpm test tests/bulk.test.ts` for concurrency, cancellation, stale parents,
 ## Floating inspectors
 
 Run `pnpm test:browser tests/browser/inspector.spec.ts` against the built app. The suite captures clipboard writes inside the test page and simulates unavailable clipboard access. It checks ordered fields, long literal text, nested JSON, dismissal, search focus and the raw record before and after loading payment details. In **Parallel transfers**, inspect P420, P1547 and P672 individually and compare their IDs, amounts and accounts. See the [customer fields](images/inspector-dark.png) and [transfer JSON](images/inspector-light.png).
+
+## Discovery and graph changes
+
+Run `pnpm test tests/motion.test.ts tests/events.test.ts tests/expansion.test.ts` for fade timing, interrupted removals, parallel links, event ordering and request counts. Run `pnpm test:browser tests/browser/discovery.spec.ts` after building to exercise the offline address example with and without reduced motion. Check the [dark](images/discovery-dark.png) and [light](images/discovery-light.png) highlights. Only the new link should stand out, and undo and redo should leave it unhighlighted.

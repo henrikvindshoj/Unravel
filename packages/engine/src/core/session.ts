@@ -176,7 +176,12 @@ export class GraphSession {
     return revision.signal;
   }
 
-  #publish(changes: Delta[], oversized = false, restoredLayout?: Placement[]) {
+  #publish(
+    changes: Delta[],
+    oversized = false,
+    restoredLayout?: Placement[],
+    replaying = false,
+  ) {
     const retired: AbortController[] = [];
     for (const { before, after, placement } of changes) {
       if (before && !("from" in before)) {
@@ -206,6 +211,7 @@ export class GraphSession {
       removed: [],
     };
     const discovered: Relationship[] = [];
+    const inserted = new Set<string>();
     for (const { before, after } of summarize(changes)) {
       if (!before && !after) continue;
       const item = after ?? before!;
@@ -214,14 +220,22 @@ export class GraphSession {
       else if (before) event.changed.push(key);
       else {
         event.added.push(key);
-        if ("from" in after) discovered.push(after);
+        if ("from" in after) {
+          if (!replaying) discovered.push(after);
+        } else inserted.add(identity(after.key));
       }
     }
     // Report removed vertices before their incident links.
     event.removed.sort((a, b) => Number("from" in a) - Number("from" in b));
     this.#emit("graphChanged", event);
-    for (const relationship of discovered)
+    for (const relationship of discovered) {
+      if (
+        inserted.has(identity(relationship.from)) ||
+        inserted.has(identity(relationship.to))
+      )
+        continue;
       this.#emit("relationshipDiscovered", { transactionId, relationship });
+    }
     if (event.removed.length)
       this.#setSelection(
         this.#selected.filter((k) => this.#store.getEntity(k)),
@@ -279,6 +293,7 @@ export class GraphSession {
       changes,
       false,
       direction === "undo" ? command.layout : undefined,
+      true,
     );
     return true;
   }

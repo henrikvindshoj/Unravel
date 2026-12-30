@@ -1,3 +1,5 @@
+import type { GraphMotion } from "./motion.js";
+import { linkIdentity } from "../core/graph.js";
 import { identity, midpoint, hitsCurve, type Route } from "./routes.js";
 import type { Relationship, RelationshipKey } from "../core/graph.js";
 import type { Point, Size } from "./viewport.js";
@@ -184,11 +186,12 @@ export function drawRelationships(
   lines: Line[],
   light: boolean,
   focus?: string,
+  motion?: GraphMotion,
 ) {
   const opacity = ({ from, to }: RelationshipDescription) =>
     !focus || identity(from) === focus || identity(to) === focus ? 1 : 0.22;
   ctx.save();
-  ctx.lineWidth = 1.8;
+  const accent = light ? "#08765e" : "#69e0c3";
   for (const {
     from,
     to,
@@ -200,14 +203,35 @@ export function drawRelationships(
     arrow,
     description,
   } of lines) {
-    ctx.globalAlpha = opacity(description);
+    const id = motion ? linkIdentity(description) : "";
+    const strength = motion?.strength(id) ?? 0;
+    ctx.globalAlpha =
+      (motion?.opacity(id) ?? 1) * Math.max(strength, opacity(description));
     ctx.strokeStyle = color ?? (light ? "#738295" : "#778797");
     ctx.setLineDash(dashed ? [6, 4] : []);
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     if (control) ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
     else ctx.lineTo(to.x - ux * arrow * 0.7, to.y - uy * arrow * 0.7);
+    if (strength) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.setLineDash([]);
+      ctx.lineCap = "round";
+      ctx.lineWidth = 4 + 10 * strength;
+      ctx.globalAlpha *= 0.22 * strength;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineWidth = 1.8 + 2.6 * strength;
     ctx.stroke();
+    if (strength) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha *= strength;
+      ctx.stroke();
+      ctx.restore();
+    }
     if (arrow) {
       const x = to.x - ux * arrow,
         y = to.y - uy * arrow,
@@ -221,16 +245,28 @@ export function drawRelationships(
       ctx.fill();
     }
   }
+  ctx.setLineDash([]);
   ctx.font = labelFont;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const { caption: c, description } of lines) {
     if (!c.width) continue;
-    ctx.globalAlpha = opacity(description);
+    const id = motion ? linkIdentity(description) : "";
+    const strength = motion?.strength(id) ?? 0;
+    ctx.globalAlpha =
+      (motion?.opacity(id) ?? 1) * Math.max(strength, opacity(description));
     ctx.fillStyle = light ? "#f4f7f9" : "#101317";
     ctx.beginPath();
     ctx.roundRect(c.x - c.width / 2, c.y - c.height / 2, c.width, c.height, 5);
     ctx.fill();
+    if (strength) {
+      ctx.save();
+      ctx.globalAlpha *= strength;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = light ? "#394d61" : "#c3d0dc";
     ctx.fillText(description.label, c.x, c.y);
   }

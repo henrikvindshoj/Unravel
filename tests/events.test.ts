@@ -243,3 +243,33 @@ it("keeps typed selections distinct and isolates returned keys", async () => {
   expect(engine.graph.selection()).toEqual([a, other]);
   engine.dispose();
 });
+
+it("discovers only fresh links between existing endpoints, never their replay", async () => {
+  const engine = await mount();
+  const discovered = vi.fn();
+  engine.on("relationshipDiscovered", discovered);
+  const { graph } = engine;
+  graph.upsertEntity({ key: a, record: {} });
+  graph.batch([
+    { operation: "upsertEntity", entity: { key: b, record: {} } },
+    { operation: "upsertRelationship", relationship: link },
+  ]);
+  await Promise.resolve();
+  expect(discovered).not.toHaveBeenCalled();
+  const parallel = { ...link, key: { ...link.key, id: "second" } };
+  graph.upsertRelationship(parallel);
+  graph.upsertRelationship({ ...parallel, record: { amount: 4 } });
+  engine.undo();
+  engine.undo();
+  engine.redo();
+  graph.removeEntity(a);
+  engine.undo();
+  await Promise.resolve();
+  expect(discovered).toHaveBeenCalledTimes(1);
+  expect(discovered).toHaveBeenCalledWith({
+    transactionId: 3,
+    relationship: parallel,
+  });
+  expect(graph.snapshot().relationships).toHaveLength(2);
+  engine.dispose();
+});
