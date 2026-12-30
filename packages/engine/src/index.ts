@@ -1,3 +1,9 @@
+import { serializeWorkspace } from "./workspace.js";
+export {
+  serializeWorkspace,
+  workspaceByteLimit,
+  type WorkspaceInput,
+} from "./workspace.js";
 import { Presentation, type UIAdapters } from "./adapters.js";
 import { bindPresentation } from "./renderer/presentation.js";
 export type { ContextRequest, Inspection, UIAdapters } from "./adapters.js";
@@ -278,6 +284,20 @@ export class Unravel {
     if (!this.#renderer)
       throw new Error("Expected an initialized Unravel instance");
     return this.#renderer;
+  }
+
+  async serializeWorkspace(configuration: Configuration, name: string) {
+    // Deliver queued graph/layout events before reading the matching scene.
+    await Promise.resolve();
+    const renderer = this.#mounted;
+    const placements = renderer.workspaceLayout();
+    return serializeWorkspace({
+      name,
+      configuration,
+      ...this.#graph.snapshot(),
+      placements,
+      viewport: { ...renderer.camera, paused: renderer.physicsPaused },
+    });
   }
 
   get selectedCards() {

@@ -74,6 +74,14 @@ export class CanvasRenderer {
   #drag: { origin: CameraPoint; before: Placement[] } | undefined;
 
   #restore: Placement[] | undefined;
+  workspaceLayout() {
+    if (this.#dirty) this.#paint();
+    const positions = this.#scene?.placements(this.#nodes) ?? [];
+    // A drag is a preview until pointer release.
+    if (!this.#drag) return positions;
+    const before = new Map(this.#drag.before.map((p) => [identity(p.key), p]));
+    return positions.map((p) => before.get(identity(p.key)) ?? p);
+  }
   captureLayout() {
     this.#cancelDrag();
     return this.#restore ?? this.#scene?.placements(this.#nodes);

@@ -7,6 +7,7 @@ Discover how things connect. Unravel is a desktop browser graph explorer for inv
 The [home screen](docs/images/start-dark.png) starts without a graph or external requests. Use Tab to move between controls and Enter to choose a starting point. Escape closes a dialog.
 
 - **Load configuration** reviews a local JSON file or a public HTTPS URL before opening an empty graph.
+- Choose **Unravel → Save workspace** in the banking preview or **Save** in a configured workspace. Name the file and choose **Download .unravel**. The unencrypted file contains the configuration, full records (including hidden fields), connections, positions, pins, viewport and physics pause state. Keep it private. Session credentials, undo history and pending requests are excluded. Check that the download finished before leaving.
 - **Open workspace** previews a local version 1.0 `.unravel` file up to 16 MiB. It shows the workspace and configuration names and counts of entities and connections. Full validation and graph restoration are planned for milestone 6.
 - **Open banking preview** loads synthetic data locally and carries over the [selected theme](docs/images/start-light.png).
 
