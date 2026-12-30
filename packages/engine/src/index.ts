@@ -1,3 +1,4 @@
+export { buildRestRequest, createRestConnector } from "./connectors/rest.js";
 import { ConnectorRegistry, type Connector } from "./connectors/registry.js";
 export {
   ConnectorRegistry,

@@ -182,7 +182,14 @@ export function checkReferences(
       if (req.pagination?.[key])
         fieldPath(path + ".pagination." + key, req.pagination[key]);
     }
-    if (req.body) body(path + ".body", req.body, scope);
+    if (req.body) {
+      if (req.method !== "POST")
+        errors.push({
+          path: path + ".body",
+          message: "Only retrieval POST requests accept a JSON body.",
+        });
+      body(path + ".body", req.body, scope);
+    }
     const aliases = Object.keys(req.map.entities);
     if (scope === "entity") aliases.push("$source");
     for (const [name, entry] of Object.entries(req.map.entities)) {

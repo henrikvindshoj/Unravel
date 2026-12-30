@@ -113,11 +113,31 @@ const response = await engine.connectors.execute(
 engine.dispose();
 ```
 
-- Pass `{ connectors: engine.connectors.names }` to configuration validation or loading. This is a snapshot. Validation recognizes the default name `rest` even before registration. Dispatch always requires an implementation, including for `rest`. Register a trusted REST adapter the same way as a mock or custom adapter. Scoped REST request building follows in D02.
-- A `ConnectorRequest` carries an API name, endpoint, GET or POST method and optional parameters and body. A `ConnectorResponse` carries status, optional headers and untrusted data. Validate the data before mapping. The registry performs no network requests or graph edits itself.
+- Pass `{ connectors: engine.connectors.names }` to configuration validation or loading. This is a snapshot. Validation recognizes the default name `rest` even before registration. Dispatch always requires an implementation, including for `rest`. Register the public REST connector as shown below.
+- A `ConnectorRequest` carries an API name, endpoint, optional method (GET by default), template variables, extra query parameters and optional JSON body. A `ConnectorResponse` carries status, optional headers and untrusted data. Validate the data before mapping. The registry performs no network requests or graph edits itself.
 - Names are case-sensitive. Duplicate names fail unless you pass `{ replace: true }` as the third registration argument. Use a separate instance for each name and engine. Replacement installs the new instance, aborts the old instance's requests and calls its optional synchronous `dispose()` hook. Replacing with the same instance is a no-op.
 - Abort the caller's controller to cancel one request. Forward the supplied signal to any underlying transport. Cancellation rejects the registry promise even when an adapter ignores its signal. Disposing the engine aborts all remaining requests, attempts every cleanup once and reports cleanup failures together. Disposed registries reject further use.
 - The banking preview uses an in-memory connector for its all-record search. Scenario graphs still come from the local fixture. No credentials or external requests are involved.
+
+## Public REST requests
+
+After validation, register one connector for the workspace. It snapshots the API definitions. Replace the connector when the workspace changes. Dispatch only on an explicit action, using an endpoint the user trusts for retrieval.
+
+```ts
+import { createRestConnector } from "@unravel/engine";
+
+engine.registerConnector("rest", createRestConnector(configuration.apis));
+const action = configuration.search[0]!;
+const result = await engine.connectors.execute(
+  "rest",
+  { ...action, variables: { query: "example & sample" } },
+  controller.signal,
+);
+```
+
+For entity actions pass the source record as `variables`. Additional `parameters` set named query fields after substitution. Use `buildRestRequest(configuration.apis, request)` to inspect the resolved `{ url, init }` without sending anything. The banking preview uses this builder to parse its local search term.
+
+The connector accepts only public REST APIs with authentication type `none`. It omits credentials and referrers, refuses redirects and limits decoded responses to 16 MiB. Check the HTTP status before mapping. HTTP errors return null data. Network failures, invalid JSON and unsafe properties reject the promise.
 
 ## Planned integration API
 

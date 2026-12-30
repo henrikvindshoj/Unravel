@@ -1,3 +1,4 @@
+import { read } from "./read.js";
 import {
   validateConfiguration,
   type ConfigurationError,
@@ -53,36 +54,6 @@ async function retrieve(source: string, signal: AbortSignal) {
   return response.body;
 }
 
-// Bound decoded response bytes even with compression or no Content-Length.
-async function read(stream: ReadableStream<Uint8Array>, signal: AbortSignal) {
-  const reader = stream.getReader();
-  const cancel = () => {
-    void reader.cancel().catch(() => {});
-  };
-  signal.addEventListener("abort", cancel, { once: true });
-  try {
-    const decoder = new TextDecoder("utf-8", { fatal: true });
-    let size = 0,
-      text = "";
-    while (true) {
-      signal.throwIfAborted();
-      const chunk = await reader.read();
-      signal.throwIfAborted();
-      if (chunk.done) return text + decoder.decode();
-      size += chunk.value.byteLength;
-      if (size > configurationByteLimit)
-        throw new ConfigurationLoadError(tooLarge);
-      text += decoder.decode(chunk.value, { stream: true });
-    }
-  } catch (error) {
-    cancel();
-    throw error;
-  } finally {
-    signal.removeEventListener("abort", cancel);
-    reader.releaseLock();
-  }
-}
-
 /** Stage a candidate. The caller decides when to replace its active workspace. */
 export async function loadConfiguration(
   source: Blob | string,
@@ -98,7 +69,12 @@ export async function loadConfiguration(
       typeof source === "string"
         ? await retrieve(source, signal)
         : source.stream();
-    text = await read(stream, signal);
+    text = await read(
+      stream,
+      signal,
+      configurationByteLimit,
+      new ConfigurationLoadError(tooLarge),
+    );
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof ConfigurationLoadError) throw error;

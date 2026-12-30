@@ -33,6 +33,8 @@ test("the production preview switches graphs and searches the complete fixture",
     await page.getByRole("button", { name: "Close details" }).click();
   }
   const search = page.getByRole("searchbox");
+  await search.fill("Alice&x=#");
+  await expect(page.getByText("No matching records")).toBeVisible();
   await search.fill("P1901");
   await expect(page.getByText("No matching records")).toBeVisible();
   await search.fill("p1900");
