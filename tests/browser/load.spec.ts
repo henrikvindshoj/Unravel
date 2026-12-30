@@ -117,7 +117,7 @@ test("cancel a pending URL and open a different configuration from home", async 
   await page.getByLabel("HTTPS URL").fill(url + "2");
   await page.getByRole("button", { name: "Review URL" }).click();
   await expect(page.getByRole("dialog")).toContainText(bank.name);
-  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.getByRole("button", { name: "Start empty workspace" }).click();
   await expect(page.getByRole("heading", { name: bank.name })).toBeVisible();
   await expect(page.getByText(github.name)).toHaveCount(0);
 });

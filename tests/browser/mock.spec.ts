@@ -41,6 +41,7 @@ test("explore the four banking patterns with the network disconnected", async ({
   await button("Undo").click();
   await counts("5 entities · 4 connections");
   await button("Payment cycle").click();
+  await button("Discard changes").click();
   await button("Undo").click();
   await inspect("U102");
   await expand("Outgoing payments");
@@ -51,6 +52,7 @@ test("explore the four banking patterns with the network disconnected", async ({
   await inspect("P403");
   await expand("Receiving customer", 1);
   await button("Common recipient").click();
+  await button("Discard changes").click();
   for (const id of ["P404", "P405", "P406"]) {
     await inspect(id);
     await expand("Receiving company", 1);

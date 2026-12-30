@@ -51,10 +51,12 @@ export function ConfigurationSummary({
 }
 
 export function ConfigurationDialog({
+  dirty = false,
   current,
   onCancel,
   onApply,
 }: {
+  dirty?: boolean;
   current?: string;
   onCancel: () => void;
   onApply: (config: Configuration) => void;
@@ -125,7 +127,10 @@ export function ConfigurationDialog({
           {current !== undefined ? (
             <p>
               Replacing <strong>{current}</strong> clears its graph and undo
-              history. This cannot be undone.
+              history.{" "}
+              {dirty
+                ? "Unsaved changes will be lost."
+                : "This cannot be undone."}
             </p>
           ) : (
             <p>
@@ -200,7 +205,9 @@ export function ConfigurationDialog({
         </button>
         {candidate ? (
           <button className={css.primary} onClick={() => onApply(candidate)}>
-            {current !== undefined ? "Replace workspace" : "Open workspace"}
+            {current !== undefined
+              ? "Replace workspace"
+              : "Start empty workspace"}
           </button>
         ) : (
           <button

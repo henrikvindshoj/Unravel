@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import css from "./App.module.css";
 
 export function Workspace({
+  onHome,
   onLoad,
   onSearch,
   onFit,
 }: {
+  onHome: () => void;
   onLoad: () => void;
   onSearch: () => void;
   onFit: () => void;
@@ -135,7 +137,17 @@ export function Workspace({
           >
             Fit to screen
           </button>
-          <a href="./" role="menuitem" tabIndex={-1}>
+          <a
+            href="./"
+            role="menuitem"
+            tabIndex={-1}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              dismiss();
+              onHome();
+            }}
+          >
             Back to home
           </a>
         </div>

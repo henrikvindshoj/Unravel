@@ -34,6 +34,10 @@ Vitest installs the MSW Node server in tests/network.ts for each test file. Regi
 
 Use the .spec.ts suffix for Playwright and import test and expect from ./fixtures inside tests/browser. The context blocks service workers and permits only local static resources by default. Mock future API calls explicitly with page.route and synthetic responses. The browser guard aborts and records unexpected HTTP requests and checks the list after each test. To verify either guard, temporarily add a test that catches the rejection from an unmocked fetch. Confirm the test fails with “Unexpected HTTP requests” and discard the temporary test.
 
+## Empty start and navigation
+
+Run `pnpm test:browser tests/browser/onboarding.spec.ts` against a fresh build. The suite checks all three starting points by keyboard under the network guard, local summary review without mounting a graph, Escape and focus return, and cancellation or confirmation of scenario and home navigation. The unload test checks cancellation of the event. Actual browser prompts depend on browser settings and prior user interaction. See the [light home screen](images/start-light.png) and [discard prompt](images/discard-light.png).
+
 ## Banking fixtures
 
 Call `createBankingFixture()` from [banking.ts](../apps/web/src/demo/banking.ts) to obtain fresh synthetic records. The default seed is 42. A different unsigned 32-bit integer changes the background payment destinations and amounts while preserving IDs and the eight scenario payments. Dates use UTC, and amounts are whole Danish kroner. No data is generated on import.

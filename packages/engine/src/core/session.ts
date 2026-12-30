@@ -142,6 +142,14 @@ export class GraphSession {
     return this.#history.state;
   }
 
+  markClean() {
+    this.#active();
+    this.#history.markClean();
+  }
+  get dirty() {
+    return this.#history.dirty;
+  }
+
   clearHistory() {
     this.#active();
     this.#history.clear();
@@ -318,6 +326,11 @@ export class GraphSession {
   getEntity(key: GraphKey) {
     this.#active();
     return this.#store.getEntity(key);
+  }
+
+  getRelationship(key: RelationshipKey) {
+    this.#active();
+    return this.#store.getRelationship(key);
   }
 
   entityKeys() {

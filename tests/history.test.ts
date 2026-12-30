@@ -221,3 +221,38 @@ it("removes a selection in one transaction without cascading across shared or pa
   expect(graph.redo()).toBe(true);
   expect(graph.entityKeys()).toEqual([c, d]);
 });
+
+it("tracks the clean checkpoint through undo, replay, branching and eviction", () => {
+  const graph = new GraphSession({ depth: 2 });
+  graph.batch(seed);
+  graph.markClean();
+  graph.select([a]);
+  expect(graph.dirty).toBe(false);
+  graph.removeEntity(a);
+  expect(graph.dirty).toBe(true);
+  graph.undo();
+  expect(graph.dirty).toBe(false);
+  graph.redo();
+  graph.markClean();
+  graph.undo();
+  graph.removeEntity(b);
+  expect(graph.dirty).toBe(true);
+  graph.markClean();
+  for (let i = 0; i < 3; i++) graph.upsertEntity({ key: a, record: { i } });
+  graph.undo();
+  graph.undo();
+  expect(graph.dirty).toBe(true);
+  graph.clearHistory();
+  expect(graph.dirty).toBe(true);
+});
+
+it.each([{ depth: 0 }, { maxBytes: 1 }])(
+  "warns for edits even without retained history %j",
+  (options) => {
+    const graph = new GraphSession(options);
+    graph.batch(seed);
+    expect(graph.dirty).toBe(true);
+    graph.markClean();
+    expect(graph.dirty).toBe(false);
+  },
+);

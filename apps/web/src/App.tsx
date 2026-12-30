@@ -1,3 +1,4 @@
+import { WorkspaceReview } from "./WorkspaceReview";
 import { Banking } from "./Banking";
 import { ApiAccess } from "./ApiAccess";
 import { useMemo, useEffect, useRef, useState } from "react";
@@ -23,32 +24,25 @@ export function App({ banking = false }: { banking?: boolean }) {
   const credentials = useMemo(() => new SessionCredentials(), [active]);
   const [rejected, setRejected] = useState<Set<string>>(new Set());
   const showDemo = banking && !active;
+  const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
   const [theme, setTheme] = useState<Theme>("dark");
   const dark = theme === "dark";
   useEffect(() => {
-    if (!container.current) return;
+    if (!active || !container.current) return;
     const instance = new Unravel({
       container: container.current,
-      ...(active
-        ? {
-            display: {
-              cards: active.entities,
-              relationships: active.relationships,
-            },
-          }
-        : {}),
+      display: { cards: active.entities, relationships: active.relationships },
     });
-    if (active)
-      instance.registerConnector(
-        "rest",
-        createRestConnector(active.apis, credentials.provide, (scope) => {
-          if (graph.current === instance)
-            setRejected((previous) => new Set(previous).add(scope.api));
-        }),
-      );
+    instance.registerConnector(
+      "rest",
+      createRestConnector(active.apis, credentials.provide, (scope) => {
+        if (graph.current === instance)
+          setRejected((previous) => new Set(previous).add(scope.api));
+      }),
+    );
     setRejected(new Set());
     graph.current = instance;
     void instance.initialize();
@@ -71,7 +65,11 @@ export function App({ banking = false }: { banking?: boolean }) {
     );
   return (
     <main className={css.shell} data-theme={theme}>
-      <div ref={container} className={css.canvas} />
+      {active ? (
+        <div ref={container} className={css.canvas} />
+      ) : (
+        <div className={css.dots} aria-hidden="true" />
+      )}
       <header className={css.header}>
         <strong>Unravel</strong>
         <button onClick={() => setTheme(dark ? "light" : "dark")}>
@@ -107,20 +105,42 @@ export function App({ banking = false }: { banking?: boolean }) {
         <section className={css.welcome}>
           <img src={art} alt="" />
           <h1>Unravel</h1>
-          <p>Discover how things connect.</p>
-          <a
-            className={css.primary}
-            href={dark ? "?banking" : "?banking&theme=light"}
-          >
-            Open banking preview <span aria-hidden="true">→</span>
-          </a>
-          <button className={ui.open} onClick={() => setLoading(true)}>
-            Load configuration
-          </button>
-          <a href={prototype}>Archived interactive prototype</a>
-          <a href="./vanilla.html">Plain TypeScript example</a>
+          <p>Explore connections in your data or try the offline demo.</p>
+          <div className={css.starts}>
+            <button
+              aria-label="Load configuration"
+              onClick={() => setLoading(true)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 3H7a2 2 0 0 0-2 2v4l-3 3 3 3v4a2 2 0 0 0 2 2h2m6 0h2a2 2 0 0 0 2-2v-4l3-3-3-3V5a2 2 0 0 0-2-2h-2" />
+              </svg>
+              Load configuration<small>JSON file or HTTPS URL</small>
+            </button>
+            <button aria-label="Open workspace" onClick={() => review(true)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v3M3 19l3-8h16l-3 9H4z" />
+              </svg>
+              Open workspace<small>Preview a .unravel file</small>
+            </button>
+            <a
+              className={css.primary}
+              aria-label="Open banking preview"
+              href={dark ? "?banking" : "?banking&theme=light"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 9l10-6 10 6H2zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20" />
+              </svg>
+              Open banking preview
+              <small>1,940 synthetic records · Offline</small>
+            </a>
+          </div>
+          <div className={css.examples}>
+            <a href={prototype}>Archived interactive prototype</a>
+            <a href="./vanilla.html">Plain TypeScript example</a>
+          </div>
         </section>
       )}
+      {reviewing && <WorkspaceReview onClose={() => review(false)} />}
       {loading && (
         <ConfigurationDialog
           {...(active ? { current: active.name } : {})}
