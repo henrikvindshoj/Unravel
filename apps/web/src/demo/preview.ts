@@ -1,5 +1,7 @@
 import {
   describeCard,
+  normalizeResults,
+  type ResultMapping,
   type Entity,
   type RelationshipConfig,
   type Relationship,
@@ -64,17 +66,16 @@ export function bankingPreview() {
     records.set(record.id, { key: { type, id: record.id }, record });
   }
   const links: Relationship[] = [];
-  function connect(
-    type: keyof typeof configuration.relationships,
-    from: string,
-    to: string,
-  ) {
-    links.push({
-      key: { type, id: from + "-" + to },
-      from: records.get(from)!.key,
-      to: records.get(to)!.key,
-      record: {},
-    });
+  // The fixture uses globally distinct IDs. Only the engine resolves typed aliases.
+  function project(source: Entity, map: ResultMapping, row: unknown) {
+    const mapped = normalizeResults(configuration, map, [row], source.key);
+    for (const entity of mapped.entities) records.set(entity.key.id, entity);
+    links.push(...mapped.relationships);
+  }
+  function partyActions(entity: Entity) {
+    return entity.key.type === "customer"
+      ? cards.customer.actions
+      : cards.company.actions;
   }
   for (const row of data.addresses) add("address", row);
   for (const row of data.devices)
@@ -84,12 +85,18 @@ export function bankingPreview() {
     });
   for (const row of data.customers) {
     add("customer", row);
-    connect("Uses", row.id, row.deviceId);
-    connect("LivesAt", row.id, row.addressId);
+    project(records.get(row.id)!, cards.customer.actions.connections.map, {
+      device: records.get(row.deviceId)!.record,
+      address: records.get(row.addressId)!.record,
+    });
   }
   for (const row of data.companies) {
     add("company", row);
-    connect("LocatedAt", row.id, row.addressId);
+    project(
+      records.get(row.id)!,
+      cards.company.actions.address.map,
+      records.get(row.addressId)!.record,
+    );
   }
   const owners = new Map(data.accounts.map((a) => [a.id, a.ownerIds]));
   const activity = new Map(
@@ -100,7 +107,7 @@ export function bankingPreview() {
     activity.get(row.receiverAccountId)!.received++;
   }
   for (const row of data.accounts) {
-    add("account", {
+    const account = {
       ...row,
       ownership: {
         names: row.ownerIds
@@ -110,36 +117,45 @@ export function bankingPreview() {
         joint: row.ownerIds.length > 1,
       },
       payments: activity.get(row.id)!,
-    });
-    for (const id of row.ownerIds) connect("Owns", id, row.id);
+    };
+    for (const id of row.ownerIds) {
+      const owner = records.get(id)!;
+      project(owner, partyActions(owner).accounts.map, account);
+    }
   }
-  for (const row of data.payments) {
-    add("payment", row);
-    for (const id of owners.get(row.senderAccountId)!)
-      connect("Sent", id, row.id);
-    for (const id of owners.get(row.receiverAccountId)!)
-      connect("PaidTo", row.id, id);
-  }
-  // Project the same payment records directly between customers for this view.
-  // The return path is an aggregate of two payments, never a new transaction.
   const alice = records.get("U122")!,
     liva = records.get("U199")!;
   const transfers: Relationship[] = [];
-  for (const row of data.payments) {
-    const from = owners.get(row.senderAccountId)![0]!,
-      to = owners.get(row.receiverAccountId)![0]!;
-    if (!(
-      (from === alice.key.id && to === liva.key.id) ||
-      (from === liva.key.id && to === alice.key.id)
-    ))
-      continue;
-    transfers.push({
-      key: { type: "Transfer", id: row.id },
-      from: records.get(from)!.key,
-      to: records.get(to)!.key,
-      record: row,
-    });
+  function party(accountId: string) {
+    // Payment accounts in the synthetic data each have exactly one owner.
+    return records.get(owners.get(accountId)![0]!)!;
   }
+  for (const payment of data.payments) {
+    const sender = party(payment.senderAccountId);
+    const receiver = party(payment.receiverAccountId);
+    const incoming =
+      receiver.key.type === "customer"
+        ? cards.payment.actions.customer
+        : cards.payment.actions.company;
+    const row = { payment, receiver: receiver.record };
+    project(sender, partyActions(sender).payments.map, row);
+    project(records.get(payment.id)!, incoming.map, row);
+
+    // Reuse the same result as a direct payment, without adding a payment card.
+    if (
+      (sender.key.id === alice.key.id && receiver.key.id === liva.key.id) ||
+      (sender.key.id === liva.key.id && receiver.key.id === alice.key.id)
+    ) {
+      const direct = normalizeResults(
+        configuration,
+        cards.customer.actions.transfers.map,
+        [row],
+        sender.key,
+      );
+      transfers.push(...direct.relationships);
+    }
+  }
+  // The return path is an aggregate of two payments, never a new transaction.
   const outgoing = transfers.find((t) => t.from.id === alice.key.id)!;
   const incoming = transfers.find((t) => t.to.id === alice.key.id)!;
   const roundTrip: Relationship = {

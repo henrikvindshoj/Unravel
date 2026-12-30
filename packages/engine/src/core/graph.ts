@@ -18,7 +18,7 @@ export interface Relationship extends RelationshipKey {
   readonly record: Record<string, unknown>;
 }
 
-function identity(key: GraphKey): string {
+export function identity(key: GraphKey): string {
   if (
     typeof key?.type !== "string" ||
     !key.type.trim() ||
@@ -31,7 +31,7 @@ function identity(key: GraphKey): string {
   return JSON.stringify([key.type, key.id]);
 }
 
-function linkIdentity({ key, from, to }: RelationshipKey): string {
+export function linkIdentity({ key, from, to }: RelationshipKey): string {
   return JSON.stringify([identity(key), identity(from), identity(to)]);
 }
 

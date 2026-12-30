@@ -1,9 +1,13 @@
+export { normalizeResults, MappingError } from "./configuration/mapping.js";
 export {
   loadConfiguration,
   ConfigurationLoadError,
   configurationByteLimit,
 } from "./connectors/configuration.js";
-export type { Configuration } from "./configuration/references.js";
+export type {
+  Configuration,
+  ResultMapping,
+} from "./configuration/references.js";
 export { resolvePath } from "./configuration/path.js";
 export {
   interpolateRecord,

@@ -37,7 +37,106 @@
           "card": false,
           "details": true
         }
-      ]
+      ],
+      "actions": {
+        "payments": {
+          "api": "demo",
+          "endpoint": "/customers/{{id}}/payments",
+          "label": "Outgoing payments",
+          "map": {
+            "entities": {
+              "payment": {
+                "type": "payment",
+                "path": "payment"
+              }
+            },
+            "links": [
+              {
+                "type": "Sent",
+                "id": "id",
+                "path": "payment",
+                "from": "$source",
+                "to": "payment"
+              }
+            ]
+          }
+        },
+        "transfers": {
+          "api": "demo",
+          "endpoint": "/customers/{{id}}/transfers",
+          "label": "Direct transfers",
+          "map": {
+            "entities": {
+              "receiver": {
+                "type": "customer",
+                "path": "receiver"
+              }
+            },
+            "links": [
+              {
+                "type": "Transfer",
+                "id": "id",
+                "path": "payment",
+                "from": "$source",
+                "to": "receiver"
+              }
+            ]
+          }
+        },
+        "connections": {
+          "api": "demo",
+          "endpoint": "/customers/{{id}}/connections",
+          "label": "Device and address",
+          "map": {
+            "entities": {
+              "device": {
+                "type": "device",
+                "path": "device"
+              },
+              "address": {
+                "type": "address",
+                "path": "address"
+              }
+            },
+            "links": [
+              {
+                "type": "Uses",
+                "id": "id",
+                "path": "device",
+                "from": "$source",
+                "to": "device"
+              },
+              {
+                "type": "LivesAt",
+                "id": "id",
+                "path": "address",
+                "from": "$source",
+                "to": "address"
+              }
+            ]
+          }
+        },
+        "accounts": {
+          "api": "demo",
+          "endpoint": "/customers/{{id}}/account",
+          "label": "Show account",
+          "map": {
+            "entities": {
+              "account": {
+                "type": "account"
+              }
+            },
+            "links": [
+              {
+                "type": "Owns",
+                "id": "id",
+                "from": "$source",
+                "to": "account"
+              }
+            ]
+          }
+        }
+      }
     },
     "device": {
       "id": "id",
@@ -91,7 +190,71 @@
           "card": true,
           "details": true
         }
-      ]
+      ],
+      "actions": {
+        "payments": {
+          "api": "demo",
+          "endpoint": "/companies/{{id}}/payments",
+          "label": "Outgoing payments",
+          "map": {
+            "entities": {
+              "payment": {
+                "type": "payment",
+                "path": "payment"
+              }
+            },
+            "links": [
+              {
+                "type": "Sent",
+                "id": "id",
+                "path": "payment",
+                "from": "$source",
+                "to": "payment"
+              }
+            ]
+          }
+        },
+        "accounts": {
+          "api": "demo",
+          "endpoint": "/companies/{{id}}/account",
+          "label": "Show account",
+          "map": {
+            "entities": {
+              "account": {
+                "type": "account"
+              }
+            },
+            "links": [
+              {
+                "type": "Owns",
+                "id": "id",
+                "from": "$source",
+                "to": "account"
+              }
+            ]
+          }
+        },
+        "address": {
+          "api": "demo",
+          "endpoint": "/companies/{{id}}/address",
+          "label": "Show address",
+          "map": {
+            "entities": {
+              "address": {
+                "type": "address"
+              }
+            },
+            "links": [
+              {
+                "type": "LocatedAt",
+                "id": "id",
+                "from": "$source",
+                "to": "address"
+              }
+            ]
+          }
+        }
+      }
     },
     "payment": {
       "id": "id",
@@ -119,7 +282,53 @@
           "card": false,
           "details": true
         }
-      ]
+      ],
+      "actions": {
+        "customer": {
+          "api": "demo",
+          "endpoint": "/payments/{{id}}/customer",
+          "label": "Receiving customer",
+          "map": {
+            "entities": {
+              "receiver": {
+                "type": "customer",
+                "path": "receiver"
+              }
+            },
+            "links": [
+              {
+                "type": "PaidTo",
+                "id": "id",
+                "path": "payment",
+                "from": "$source",
+                "to": "receiver"
+              }
+            ]
+          }
+        },
+        "company": {
+          "api": "demo",
+          "endpoint": "/payments/{{id}}/company",
+          "label": "Receiving company",
+          "map": {
+            "entities": {
+              "receiver": {
+                "type": "company",
+                "path": "receiver"
+              }
+            },
+            "links": [
+              {
+                "type": "PaidTo",
+                "id": "id",
+                "path": "payment",
+                "from": "$source",
+                "to": "receiver"
+              }
+            ]
+          }
+        }
+      }
     },
     "account": {
       "id": "id",
@@ -219,13 +428,53 @@
       "label": "Sent",
       "directed": true,
       "style": "solid",
-      "color": "#489f90"
+      "color": "#489f90",
+      "properties": [
+        {
+          "field": "id",
+          "label": "Payment ID",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "amount",
+          "label": "Amount (DKK)",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "date",
+          "label": "Date",
+          "card": false,
+          "details": true
+        }
+      ]
     },
     "PaidTo": {
       "label": "Paid to",
       "directed": true,
       "style": "solid",
-      "color": "#489f90"
+      "color": "#489f90",
+      "properties": [
+        {
+          "field": "id",
+          "label": "Payment ID",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "amount",
+          "label": "Amount (DKK)",
+          "card": false,
+          "details": true
+        },
+        {
+          "field": "date",
+          "label": "Date",
+          "card": false,
+          "details": true
+        }
+      ]
     }
   },
   "search": [

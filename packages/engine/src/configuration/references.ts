@@ -35,6 +35,8 @@ interface Request {
     }[];
   };
 }
+export type ResultMapping = Request["map"];
+
 export interface Configuration {
   $schema?: string;
   name: string;
