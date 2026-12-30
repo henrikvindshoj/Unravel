@@ -1,9 +1,10 @@
 import { normalizeResults } from "../configuration/mapping.js";
 import type { Configuration } from "../configuration/references.js";
-import type { GraphKey } from "../core/graph.js";
+import { identity, type GraphKey } from "../core/graph.js";
 import type { GraphSession } from "../core/session.js";
 import type { Unravel } from "../index.js";
-import { prepareResults } from "./search.js";
+import { RequestFailure } from "./recovery.js";
+import { commitResults, prepareResults } from "./search.js";
 
 export interface Progress {
   loaded: number;
@@ -44,6 +45,7 @@ function createExpansion(
     "abort",
     () => {
       attempt?.abort();
+      attempt = undefined;
       rewind?.();
       rewind = undefined;
       batch = undefined;
@@ -51,7 +53,7 @@ function createExpansion(
     },
     { once: true },
   );
-  return {
+  const session = {
     get progress() {
       return progress;
     },
@@ -62,54 +64,101 @@ function createExpansion(
       attempt?.abort();
     },
     async loadMore({ restart = false } = {}) {
-      lifetime.throwIfAborted();
-      if (attempt || (!restart && progress?.hasMore === false))
-        throw new Error("Expansion unavailable.");
-      const source = graph.getEntity(parent)!;
-      batch ??= engine.createResultBatch(
-        config.apis[action.api]!.connector ?? "rest",
-        { ...action, variables: source.record },
-        {
-          parent,
-          validateRows(rows) {
-            try {
-              normalizeResults(config, action.map, rows, parent);
-              return true;
-            } catch {
-              return false;
-            }
-          },
-        },
-      );
-      const controller = new AbortController();
-      attempt = controller;
-      const signal = AbortSignal.any([controller.signal, lifetime]);
-      rewind ??= batch.checkpoint();
-      const undo = checkpoint();
-      if (restart) rewind();
+      const page = await stage(restart);
       try {
-        const page = await batch.loadMore(signal);
-        signal.throwIfAborted();
-        const mapped = normalizeResults(config, action.map, page.rows, parent);
-        const commit = await prepareResults(engine, config, [mapped], signal);
-        const changes = commit();
-        progress = {
-          loaded: page.loaded,
-          total: page.total,
-          hasMore: page.hasMore,
-        };
-        const token = graph.historyToken;
-        if (changes && token) history.set(token, { undo, redo: checkpoint() });
+        page.signal.throwIfAborted();
+        const changes = commitResults(engine, [page.result]);
+        record(graph, history, [page.finish()], changes);
         return changes;
       } catch (error) {
-        if (attempt === controller) undo();
+        page.rollback();
         throw error;
-      } finally {
-        if (attempt === controller) attempt = undefined;
       }
     },
   };
+  return { session, stage };
+  async function stage(restart: boolean, group?: AbortSignal) {
+    lifetime.throwIfAborted();
+    if (attempt || (!restart && progress?.hasMore === false))
+      throw new Error("Expansion unavailable.");
+    const source = graph.getEntity(parent)!;
+    batch ??= engine.createResultBatch(
+      config.apis[action.api]!.connector ?? "rest",
+      { ...action, variables: source.record },
+      {
+        parent,
+        validateRows(rows) {
+          try {
+            normalizeResults(config, action.map, rows, parent);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+      },
+    );
+    const controller = new AbortController();
+    attempt = controller;
+    const signal = AbortSignal.any([
+      controller.signal,
+      lifetime,
+      ...(group ? [group] : []),
+    ]);
+    rewind ??= batch.checkpoint();
+    const undo = checkpoint();
+    if (restart) rewind();
+    const rollback = () => {
+      if (attempt === controller) undo();
+    };
+    try {
+      const page = await batch.loadMore(signal);
+      signal.throwIfAborted();
+      const mapped = normalizeResults(config, action.map, page.rows, parent);
+      const result = await prepareResults(
+        engine,
+        config,
+        [mapped],
+        signal,
+        !!group,
+      );
+      signal.throwIfAborted();
+      return {
+        result,
+        signal,
+        rollback,
+        finish(): Replay {
+          attempt = undefined;
+          progress = {
+            loaded: page.loaded,
+            total: page.total,
+            hasMore: page.hasMore,
+          };
+          return { undo, redo: checkpoint() };
+        },
+      };
+    } catch (error) {
+      rollback();
+      throw error;
+    }
+  }
 }
+
+function record(
+  graph: GraphSession,
+  history: WeakMap<object, Replay>,
+  pages: Replay[],
+  changes: number,
+) {
+  const token = graph.historyToken;
+  if (changes && token)
+    history.set(token, {
+      undo: () => pages.forEach((page) => page.undo()),
+      redo: () => pages.forEach((page) => page.redo()),
+    });
+}
+
+type Page = Awaited<ReturnType<ReturnType<typeof createExpansion>["stage"]>>;
+export type BulkFailure = { parent: GraphKey; message: string };
 
 // A workspace owns the live batches. The history stores only graph deltas.
 // Cursor checkpoints expire with their commands, including discarded redo branches.
@@ -121,6 +170,79 @@ export class ExpansionSessions {
   >();
   replay(token: object, direction: keyof Replay) {
     this.#history.get(token)?.[direction]();
+  }
+  async bulk(
+    engine: Unravel,
+    graph: GraphSession,
+    config: Configuration,
+    parents: readonly GraphKey[],
+    name: string,
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    if (!parents.length || parents.some((p) => p.type !== parents[0]!.type))
+      throw new Error("Select records of one type.");
+    // Capture every revision before starting workers, including queued parents.
+    const keys = [
+      ...new Map(parents.map((p) => [identity(p), { ...p }])).values(),
+    ];
+    const jobs = keys.map((parent) =>
+      this.get(engine, graph, config, parent, name),
+    );
+    const pages = new Map<number, Page>();
+    const failures: BulkFailure[] = [];
+    let next = 0;
+    async function worker() {
+      while (next < jobs.length && !signal.aborted) {
+        const index = next++,
+          job = jobs[index]!;
+        try {
+          pages.set(
+            index,
+            await job.stage(job.session.progress?.hasMore === false, signal),
+          );
+        } catch (error) {
+          failures.push({
+            parent: keys[index]!,
+            message:
+              error instanceof RequestFailure
+                ? error.message
+                : "Could not expand this record.",
+          });
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+    try {
+      signal.throwIfAborted();
+      const ready: Page[] = [];
+      // Commit in selection order, independent of response order.
+      keys.forEach((parent, index) => {
+        const page = pages.get(index);
+        if (!page) return;
+        if (page.signal.aborted) {
+          page.rollback();
+          failures.push({
+            parent,
+            message: "Record changed or request cancelled.",
+          });
+        } else ready.push(page);
+      });
+      const changes = commitResults(
+        engine,
+        ready.map((page) => page.result),
+      );
+      record(
+        graph,
+        this.#history,
+        ready.map((page) => page.finish()),
+        changes,
+      );
+      return { changes, failures };
+    } catch (error) {
+      for (const page of pages.values()) page.rollback();
+      throw error;
+    }
   }
   get(
     engine: Unravel,

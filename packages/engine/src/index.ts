@@ -91,7 +91,25 @@ export class Unravel {
   readonly connectors = new ConnectorRegistry();
   readonly #expansions = new ExpansionSessions();
   expansion(config: Configuration, parent: GraphKey, name: string) {
-    return this.#expansions.get(this, this.#graph, config, parent, name);
+    return this.#expansions.get(this, this.#graph, config, parent, name)
+      .session;
+  }
+  expandMany(
+    config: Configuration,
+    parents: readonly GraphKey[],
+    name: string,
+    signal?: AbortSignal,
+  ) {
+    return this.#expansions.bulk(
+      this,
+      this.#graph,
+      config,
+      parents,
+      name,
+      signal
+        ? AbortSignal.any([signal, this.#workspace.signal])
+        : this.#workspace.signal,
+    );
   }
 
   readonly #workspace = new AbortController();

@@ -79,16 +79,12 @@ export async function addSearchResults(
   results: readonly SearchResult[],
   signal: AbortSignal,
 ) {
-  const commit = await prepareResults(engine, config, results, signal);
-  return commit();
+  const prepared = await prepareResults(engine, config, results, signal);
+  signal.throwIfAborted();
+  return commitResults(engine, [prepared]);
 }
 
-export async function prepareResults(
-  engine: Unravel,
-  config: Configuration,
-  results: readonly SearchResult[],
-  signal: AbortSignal,
-) {
+function combine(results: readonly SearchResult[]) {
   const entities = new Map<string, Entity>();
   const links = new Map<string, Relationship>();
   for (const result of results) {
@@ -97,35 +93,58 @@ export async function prepareResults(
     for (const link of result.relationships)
       links.set(linkIdentity(link), link);
   }
-  signal.throwIfAborted();
-  const additions = await Promise.all(
-    [...entities.values()].map(async (entity) => {
-      try {
-        return (
-          (await engine.loadEntityDetails(config, entity, "add", { signal })) ??
-          entity
-        );
-      } catch (error) {
-        if (
-          signal.aborted ||
-          (error instanceof DOMException && error.name === "AbortError")
-        )
-          throw error;
-        return entity;
-      }
-    }),
-  );
-  // Check identity at commit time, including results from other concurrent actions.
-  return () => {
-    signal.throwIfAborted();
-    const edits: GraphEdit[] = [];
-    for (const entity of additions)
-      if (!engine.graph.getEntity(entity.key))
-        edits.push({ operation: "upsertEntity", entity });
-    for (const relationship of links.values())
-      if (!engine.graph.getRelationship(relationship))
-        edits.push({ operation: "upsertRelationship", relationship });
-    if (edits.length) engine.graph.batch(edits);
-    return edits.length;
+  return {
+    entities: [...entities.values()],
+    relationships: [...links.values()],
   };
+}
+
+export async function prepareResults(
+  engine: Unravel,
+  config: Configuration,
+  results: readonly SearchResult[],
+  signal: AbortSignal,
+  serial = false,
+) {
+  const { entities, relationships } = combine(results);
+  const project = async (entity: Entity) => {
+    signal.throwIfAborted();
+    try {
+      return (
+        (await engine.loadEntityDetails(config, entity, "add", { signal })) ??
+        entity
+      );
+    } catch (error) {
+      if (
+        signal.aborted ||
+        (error instanceof DOMException && error.name === "AbortError")
+      )
+        throw error;
+      return entity;
+    }
+  };
+  // Each bulk worker has one request slot, including supplemental details.
+  if (serial) {
+    const additions: Entity[] = [];
+    for (const entity of entities) additions.push(await project(entity));
+    return { entities: additions, relationships };
+  }
+  return { entities: await Promise.all(entities.map(project)), relationships };
+}
+
+// Compare against visible records at commit time after all requests have settled.
+export function commitResults(
+  engine: Unravel,
+  results: readonly SearchResult[],
+) {
+  const { entities: additions, relationships } = combine(results);
+  const edits: GraphEdit[] = [];
+  for (const entity of additions)
+    if (!engine.graph.getEntity(entity.key))
+      edits.push({ operation: "upsertEntity", entity });
+  for (const relationship of relationships)
+    if (!engine.graph.getRelationship(relationship))
+      edits.push({ operation: "upsertRelationship", relationship });
+  if (edits.length) engine.graph.batch(edits);
+  return edits.length;
 }

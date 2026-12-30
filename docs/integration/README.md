@@ -224,6 +224,12 @@ On explicit activation, call `await session.loadMore()` on the returned session.
 
 Each changed page commits its new entities and links together. Undo and redo restore progress on the active parent without fetching. Removing or replacing the parent retires the session. Progress belongs to the current workspace and is excluded from saved graph data.
 
+## Expand a selection
+
+Pass a nonempty selection of one entity type to `await engine.expandMany(config, keys, actionName, signal)`. The signal is optional. Each run handles at most four parents concurrently, including any requests for details. An unfinished parent continues at its next page and a completed parent starts again. The panel’s **Load more** passes only parents with more results.
+
+The result contains `changes` and `failures`. Each failure identifies its `parent` and a display message. On explicit retry, pass only `failures.map(f => f.parent)`. Successful pages share a single graph command and undo restores their previous positions. Retrying creates a separate command if it changes the graph. Aborting before commit discards staged results and leaves page positions unchanged.
+
 ## Planned integration API
 
 These signatures describe the target for X08. They are illustrative until the implementation reaches that issue.

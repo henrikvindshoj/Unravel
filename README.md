@@ -34,7 +34,9 @@ Click a card to select and inspect it. Shift-click toggles individual cards. Shi
 
 Right-click a card or press **Shift+F10** with the selection focused on the canvas. The [entity menu](docs/images/context-dark.png) offers inspection, configured actions, pinning and removal. Use ↑ and ↓ to navigate, Home or End to jump, Enter to activate and Escape to return. Right-clicking outside a selection selects that card alone.
 
-Shift-click Henrik and Peter, then right-click either customer. Choose a [shared action](docs/images/context-light.png) and pick one customer. Right opens the record list and Left returns. Running a configured action on every selected card is planned for issue #39. Mixed types offer standard controls only. Pinning, unpinning or removing the selection takes one undo step.
+Shift-click Henrik and Peter, then right-click either customer. Choose a [shared action](docs/images/context-light.png), then **Run for all (2)** or pick one customer. Right opens the record list and Left returns. Each run adds the successful results in one undo step. **Load more** advances only customers with another page. Mixed types offer standard controls only. Pinning, unpinning or removing the selection takes one undo step.
+
+To try a [partial failure](docs/images/bulk-light.png), open `?banking&recovery=bulk`. In **Shared device**, undo once to leave just the two customers and their MacBook. Select both customers and run **Device and address** for all. Henrik’s address appears first. Choose **Retry failed (1)** to add Peter’s address without repeating Henrik’s request. Both customers keep their links to the [same MacBook](docs/images/bulk-dark.png).
 
 Select cards and choose **Remove**, or press **Delete** or **Backspace** outside the search field. Only the selected cards and their connections leave the canvas. Removing both customers in **Shared device** leaves the MacBook, accounts and addresses visible. One undo restores the whole layout. All records remain searchable.
 

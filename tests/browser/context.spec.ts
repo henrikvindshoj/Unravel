@@ -62,7 +62,7 @@ test.describe("Banking context menu", () => {
     await expect(menu).toContainText("2 selected");
     await expect(item("Outgoing payments")).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(menu).toContainText("Choose one record");
+    await expect(menu).toContainText("Run for all or choose one record");
     await expect(menu).toContainText("Peter Madsen");
     await page.keyboard.press("ArrowLeft");
     await item("Pin selection").click();
