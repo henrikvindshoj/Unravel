@@ -14,6 +14,8 @@ export interface ConnectorResponse {
 }
 
 export interface Connector {
+  /** Trusted destination for validating next links, never supplied by a response. */
+  apiBaseUrl?(api: string): string;
   execute(
     request: ConnectorRequest,
     signal: AbortSignal,
@@ -64,6 +66,11 @@ export class ConnectorRegistry {
       throw new Error("Connector instance already registered");
     this.#entries.set(name, { connector, lifetime: new AbortController() });
     if (previous) release(previous);
+  }
+
+  apiBaseUrl(name: string, api: string) {
+    this.#active();
+    return this.#entries.get(name)?.connector.apiBaseUrl?.(api);
   }
 
   async execute(

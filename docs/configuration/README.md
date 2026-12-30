@@ -77,6 +77,20 @@ Detail requests default to inspection when a request is declared. Set policy to 
 
 The default size is 20. For page and offset requests set distinct query names in `parameter` and `limit`. For example, `{"type":"page","parameter":"p","limit":"per_page","start":0}` requests pages 0, 1, 2 and so on. Offset requests advance by the number of rows returned. A nonzero starting offset counts against the reported total.
 
-Set `totalPath` on the request to read a non-negative integer from the response, for example `meta.count`. Without a total, a short page ends the batch. A full final page may require one more user-initiated request to establish that no rows remain. With a known total an offset request can continue through short batches. An empty response array always ends the batch.
+For page and offset modes, set `totalPath` on the request to read a non-negative integer from the response, for example `meta.count`. Without a total, a short page ends the batch. A full final page may require one more user-initiated request to establish that no rows remain. With a known total an offset request can continue through short batches. An empty response array always ends the batch.
 
-Without pagination, or with `{"type":"local"}`, the engine fetches once and slices the returned rows locally. Only the active batch holds overflow. A new search or expansion starts a fresh batch. See [loading results](../integration/README.md#loading-results). Cursor and next URL handling follow in D05.
+Without pagination, or with `{"type":"local"}`, the engine fetches once and slices the returned rows locally. Only the active batch holds overflow. A new search or expansion starts a fresh batch. See [loading results](../integration/README.md#loading-results).
+
+### Cursor and next URL examples
+
+For a response such as `{"items":[{"id":"U101"}],"meta":{"after":"a+/="}}`, set `resultsPath` to `items` and use the following pagination object.
+
+```json
+{"type":"cursor","parameter":"after","cursorPath":"meta.after","limit":"take","size":20}
+```
+
+The first request sends `take=20`. Each subsequent **Load more** sends the returned string in `after`, encoded once. Omit `limit` if the server controls page size. Preserve whitespace and punctuation in tokens. Supply the original string without URL encoding.
+
+For a response containing `links.next`, use `{"type":"next","nextPath":"links.next"}`. The link supplies the entire next GET URL, including its query. Relative references resolve against the previous page URL. An absolute URL must stay on the configured HTTPS origin and beneath its base path. For example, with base `https://bank.example.test/api`, a root-relative link must include `/api/`. Protocol-relative links, embedded credentials, fragments and traversal are rejected.
+
+For both modes the continuation determines whether more rows are available, even after an empty or short page. Missing, null and empty-string continuations end the batch. Repeated continuations and malformed links reject that page without advancing. Each new batch starts with its own history. No continuation is followed automatically.

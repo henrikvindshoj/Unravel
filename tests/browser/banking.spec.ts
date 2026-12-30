@@ -168,7 +168,7 @@ test("account details show nested ownership and payment counts including zero", 
   ]);
 });
 
-test("search reveals ordered local batches on demand and resets for the next query", async ({
+test("search reveals ordered cursor batches on demand and resets for the next query", async ({
   page,
   context,
 }) => {
@@ -187,6 +187,10 @@ test("search reveals ordered local batches on demand and resets for the next que
   await expect(rows).toHaveCount(40);
   await expect(rows.nth(20)).toBeFocused();
   expect((await rows.allTextContents()).slice(0, 20)).toEqual(first);
+  await more.click();
+  await expect(rows).toHaveCount(60);
+  await expect(rows.nth(40)).toHaveText(/^P441 ·/);
+  await expect(menu).toContainText("60 of 1,500 results");
   await search.fill("Alice");
   await expect(menu).toContainText("20 of 26 results");
   await more.press("Enter");

@@ -156,6 +156,8 @@ const first = await batch.loadMore(controller.signal);
 
 Append `first.rows` in order. Each call returns only the new rows, the cumulative `loaded` count, an optional `total` and `hasMore`. When `hasMore` is true, offer a button that calls the same batch again. For local slices the total is the array length. Remote pages use the configured total when available. Resolve and validate records before adding them to the graph.
 
+The REST connector supplies its trusted API base URL for [next link validation](../configuration/README.md#cursor-and-next-url-examples). Custom connectors using next links must implement `apiBaseUrl(api)` from their own configuration and handle GET endpoints relative to that base. A changed base invalidates a pending continuation. Cursor requests retain the configured method, variables and body. Next links supply a fresh GET without the original body or extra query parameters.
+
 Only one call can run at a time. Failed requests, malformed responses, oversized remote pages and cancellation leave the position unchanged. Abort pending work and discard the batch when its query, parent or workspace changes.
 
 ## Runtime credentials

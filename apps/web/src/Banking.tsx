@@ -179,10 +179,23 @@ function BankingGraph({ onReplace }: BankingProps) {
       async execute(request) {
         const { url } = buildRestRequest(configuration.apis, request);
         const query = url.searchParams.get("q") ?? "";
-        const data = results
+        const ids = results
           .filter((row) => row.text.includes(query))
           .map((row) => row.card.key.id);
-        return { status: 200, data };
+        const after = url.searchParams.get("after");
+        const start =
+          after === null
+            ? 0
+            : ids.findIndex((id) => "record/" + id === after) + 1;
+        if (after !== null && !start)
+          throw new Error("Unknown search position.");
+        const items = ids.slice(
+          start,
+          start + Number(url.searchParams.get("limit")),
+        );
+        const cursor =
+          start + items.length < ids.length ? "record/" + items.at(-1) : null;
+        return { status: 200, data: { items, cursor, total: ids.length } };
       },
     });
     // Two local additions demonstrate batch history.
@@ -251,6 +264,14 @@ function BankingGraph({ onReplace }: BankingProps) {
     const batch = createResultBatch(graph.current!.connectors, "mock", {
       api: "demo",
       endpoint: "/records?q={{query}}",
+      resultsPath: "items",
+      totalPath: "total",
+      pagination: {
+        type: "cursor",
+        parameter: "after",
+        limit: "limit",
+        cursorPath: "cursor",
+      },
       variables: { query: term },
     });
     let rows: typeof results = [];

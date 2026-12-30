@@ -180,13 +180,20 @@ export function checkReferences(
       if (req[key]) fieldPath(path + "." + key, req[key]);
     }
     const paging = req.pagination;
-    if (paging?.type === "page" || paging?.type === "offset") {
+    if (
+      paging?.type === "page" ||
+      paging?.type === "offset" ||
+      paging?.type === "cursor"
+    ) {
       if (!paging.parameter?.trim())
         errors.push({
           path: path + ".pagination.parameter",
           message: "Enter a parameter name.",
         });
-      if (!paging.limit?.trim() || paging.parameter === paging.limit)
+      if (
+        (paging.type !== "cursor" || paging.limit !== undefined) &&
+        (!paging.limit?.trim() || paging.parameter === paging.limit)
+      )
         errors.push({
           path: path + ".pagination.limit",
           message: "Use a separate limit parameter.",
