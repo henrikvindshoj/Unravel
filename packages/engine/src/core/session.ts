@@ -35,6 +35,7 @@ export interface GraphEvents {
     oversized: boolean;
   };
   graphChanged: {
+    restoredLayout?: Placement[];
     transactionId: number;
     added: ChangeKey[];
     changed: ChangeKey[];
@@ -61,8 +62,13 @@ function linkKey({ key, from, to }: RelationshipKey): RelationshipKey {
 
 /** One mounted engine owns one session. Mutations commit before delivery. */
 export class GraphSession {
-  readonly #history: CommandHistory<Delta[] | LayoutCommand>;
-  constructor(options?: HistoryOptions) {
+  readonly #history: CommandHistory<
+    { changes: Delta[]; layout?: Placement[] } | LayoutCommand
+  >;
+  constructor(
+    options?: HistoryOptions,
+    private readonly captureLayout?: () => Placement[] | undefined,
+  ) {
     this.#history = new CommandHistory(options);
   }
   #store = new GraphStore();
@@ -141,7 +147,7 @@ export class GraphSession {
     this.#emit("historyChanged", { ...this.history, oversized: false });
   }
 
-  #publish(changes: Delta[], oversized = false) {
+  #publish(changes: Delta[], oversized = false, restoredLayout?: Placement[]) {
     for (const { before, after, placement } of changes) {
       if (before && !after && !("from" in before))
         this.#placements.delete(
@@ -156,6 +162,7 @@ export class GraphSession {
     const transactionId = ++this.#transaction;
     const event: GraphEvents["graphChanged"] = {
       transactionId,
+      ...(restoredLayout ? { restoredLayout } : {}),
       added: [],
       changed: [],
       removed: [],
@@ -211,16 +218,21 @@ export class GraphSession {
     this.#active();
     const command = this.#history.step(direction);
     if (!command) return false;
-    if (!Array.isArray(command)) {
+    if (!("changes" in command)) {
       this.#place(
         command[direction === "undo" ? "before" : "after"],
         direction === "undo",
       );
       return true;
     }
-    const changes = direction === "undo" ? reverse(command) : command;
+    const changes =
+      direction === "undo" ? reverse(command.changes) : command.changes;
     replay(this.#store, changes);
-    this.#publish(changes);
+    this.#publish(
+      changes,
+      false,
+      direction === "undo" ? command.layout : undefined,
+    );
     return true;
   }
   undo() {
@@ -245,13 +257,31 @@ export class GraphSession {
           if (placement) delta.placement = placement;
         }
       }
-      if (changes.length) oversized = this.#history.push(changes);
+      if (changes.length) {
+        // Surviving neighbours can also move as the remaining graph settles.
+        const removed = changes.some(
+          (d) => !d.after && d.before && !("from" in d.before),
+        );
+        const layout = removed ? this.captureLayout?.() : undefined;
+        oversized = this.#history.push(
+          layout ? { changes, layout } : { changes },
+        );
+      }
     } catch (error) {
       replay(this.#store, reverse(changes));
       throw error;
     }
     if (changes.length) this.#publish(changes, oversized);
     return first;
+  }
+
+  removeSelected() {
+    this.#active();
+    if (!this.#selected.length) return false;
+    this.batch(
+      this.#selected.map((key) => ({ operation: "removeEntity", key })),
+    );
+    return true;
   }
 
   batch(edits: readonly GraphEdit[]) {

@@ -145,7 +145,7 @@ export class CardScene {
     for (const move of this.#positions) move();
     this.#routes();
   }
-  placements(keys: GraphKey[]) {
+  placements(keys: readonly GraphKey[]) {
     const cards: Placement[] = [];
     for (const key of keys) {
       const node = this.#byKey.get(identity(key));
