@@ -100,7 +100,11 @@ function BankingGraph({ onReplace }: BankingProps) {
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Unravel | null>(null);
   const term = query.trim().toLowerCase();
-  const matches = term ? results.filter((row) => row.text.includes(term)) : [];
+  const [response, setResponse] = useState<{
+    term: string;
+    rows: typeof results | null;
+  }>();
+  const matches = response?.term === term ? (response.rows ?? []) : [];
 
   useEffect(() => {
     const host = container.current!;
@@ -161,7 +165,17 @@ function BankingGraph({ onReplace }: BankingProps) {
         links: snapshot.relationships.length,
       });
     };
-    // Two local additions demonstrate batch history without a connector.
+    // This local index spans every card type in the preview.
+    engine.registerConnector("mock", {
+      async execute({ parameters }) {
+        const query = parameters?.query ?? "";
+        const data = results
+          .filter((row) => row.text.includes(query))
+          .map((row) => row.card.key.id);
+        return { status: 200, data };
+      },
+    });
+    // Two local additions demonstrate batch history.
     const first: GraphEdit[] = [],
       rest: GraphEdit[] = [];
     const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
@@ -217,7 +231,42 @@ function BankingGraph({ onReplace }: BankingProps) {
       engine.dispose();
       graph.current = null;
     };
-  }, [view, motion]);
+  }, [view, motion, results]);
+
+  useEffect(() => {
+    if (!term) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void graph
+      .current!.connectors.execute(
+        "mock",
+        {
+          api: "demo",
+          endpoint: "/records",
+          method: "GET",
+          parameters: { query: term },
+        },
+        signal,
+      )
+      .then(
+        ({ status, data }) => {
+          if (signal.aborted) return;
+          if (status !== 200 || !Array.isArray(data)) {
+            setResponse({ term, rows: null });
+            return;
+          }
+          const ids = new Set(data);
+          setResponse({
+            term,
+            rows: results.filter((row) => ids.has(row.card.key.id)),
+          });
+        },
+        () => {
+          if (!signal.aborted) setResponse({ term, rows: null });
+        },
+      );
+    return () => controller.abort();
+  }, [term, view, results]);
   useEffect(() => graph.current?.setTheme(theme), [theme, view]);
   function endpoint(id: string) {
     const card = results.find((row) => row.card.key.id === id)!.card;
@@ -388,26 +437,28 @@ function BankingGraph({ onReplace }: BankingProps) {
               inspect(undefined);
             }}
           />
-          {term && (
+          {term && response?.term === term && (
             <div
               className={css.results}
               onMouseDown={(e) => e.preventDefault()}
             >
-              {matches.length === 0
-                ? "No matching records"
-                : matches.map(({ card }, i) => (
-                    <button
-                      key={card.key.id}
-                      tabIndex={i === 0 ? 0 : -1}
-                      onClick={() => {
-                        fromSearch.current = true;
-                        inspect(card);
-                        search("");
-                      }}
-                    >
-                      {card.key.id} · {card.title}
-                    </button>
-                  ))}
+              {response.rows === null
+                ? "Search unavailable"
+                : matches.length === 0
+                  ? "No matching records"
+                  : matches.map(({ card }, i) => (
+                      <button
+                        key={card.key.id}
+                        tabIndex={i === 0 ? 0 : -1}
+                        onClick={() => {
+                          fromSearch.current = true;
+                          inspect(card);
+                          search("");
+                        }}
+                      >
+                        {card.key.id} · {card.title}
+                      </button>
+                    ))}
             </div>
           )}
         </div>
