@@ -1,12 +1,11 @@
+import { Expansion, prepareAdditions } from "./Expansion";
+import { EntityMenu } from "./EntityMenu";
 import { Search } from "./Search";
 import { useState, useRef, useEffect } from "react";
 import {
   Unravel,
   describeCard,
-  normalizeResults,
   type Entity,
-  type ResultMapping,
-  type GraphKey,
   validateConfiguration,
   minZoom,
   maxZoom,
@@ -213,32 +212,36 @@ function BankingGraph({ onReplace }: BankingProps) {
       configuration.apis.demo.connector,
       connector(recoveryExample()),
     );
-    void prepareAdditions(engine, view.entities).then((entities) => {
-      if (graph.current !== engine) return;
-      // Two local additions demonstrate batch history.
-      const first: GraphEdit[] = [],
-        rest: GraphEdit[] = [];
-      const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
-      for (const entity of entities) {
-        (initial.has(entity.key.id) ? first : rest).push({
-          operation: "upsertEntity",
-          entity,
-        });
-      }
-      for (const [i, relationship] of view.links.entries()) {
-        const ready =
-          initial.has(relationship.from.id) && initial.has(relationship.to.id);
-        const early = ready && (view.name !== "Parallel transfers" || i === 0);
-        (early ? first : rest).push({
-          operation: "upsertRelationship",
-          relationship,
-        });
-      }
-      engine.graph.batch(first);
-      engine.graph.batch(rest);
-      engine.graph.markClean();
-      sync();
-    });
+    void prepareAdditions(engine, demoConfig, view.entities).then(
+      (entities) => {
+        if (graph.current !== engine) return;
+        // Two local additions demonstrate batch history.
+        const first: GraphEdit[] = [],
+          rest: GraphEdit[] = [];
+        const initial = new Set(view.entities.slice(0, 3).map((e) => e.key.id));
+        for (const entity of entities) {
+          (initial.has(entity.key.id) ? first : rest).push({
+            operation: "upsertEntity",
+            entity,
+          });
+        }
+        for (const [i, relationship] of view.links.entries()) {
+          const ready =
+            initial.has(relationship.from.id) &&
+            initial.has(relationship.to.id);
+          const early =
+            ready && (view.name !== "Parallel transfers" || i === 0);
+          (early ? first : rest).push({
+            operation: "upsertRelationship",
+            relationship,
+          });
+        }
+        engine.graph.batch(first);
+        engine.graph.batch(rest);
+        engine.graph.markClean();
+        sync();
+      },
+    );
     sync();
     engine.on("historyChanged", sync);
     void engine.initialize();
@@ -352,7 +355,9 @@ function BankingGraph({ onReplace }: BankingProps) {
       <div
         className={css.canvas}
         ref={container}
-        tabIndex={-1}
+        tabIndex={0}
+        aria-label="Graph canvas"
+        aria-keyshortcuts="Shift+F10"
         onPointerDown={(e) => {
           if (e.shiftKey) close();
         }}
@@ -380,6 +385,14 @@ function BankingGraph({ onReplace }: BankingProps) {
           fromSearch.current = false;
           inspect(e.shiftKey ? undefined : target(e.nativeEvent));
         }}
+      />
+      <EntityMenu
+        key={index}
+        graph={graph}
+        host={container}
+        config={demoConfig}
+        onOpen={close}
+        onInspect={inspect}
       />
       <header className={css.header}>
         <Workspace
@@ -711,38 +724,6 @@ type GraphRef = React.RefObject<Unravel | null>;
 // The bundled configuration has passed schema and reference checks before mount.
 const demoConfig = configuration as Configuration;
 
-async function prepareAdditions(
-  engine: Unravel,
-  entities: readonly Entity[],
-  parent?: GraphKey,
-) {
-  return Promise.all(
-    entities.map(async (entity) => {
-      const existing = engine.graph.getEntity(entity.key);
-      if (existing) return existing;
-      try {
-        return (
-          (await engine.loadEntityDetails(
-            demoConfig,
-            entity,
-            "add",
-            parent ? { parent } : {},
-          )) ?? entity
-        );
-      } catch (error) {
-        if (
-          parent &&
-          error instanceof DOMException &&
-          error.name === "AbortError"
-        )
-          throw error;
-        // The base record is still usable. The inspector can retry explicitly.
-        return entity;
-      }
-    }),
-  );
-}
-
 function RecordInspector({
   graph,
   card,
@@ -831,6 +812,7 @@ function RecordInspector({
             <small>Explore connections</small>
             {Object.values(config.actions).map((action) => (
               <Expansion
+                config={demoConfig}
                 key={action.endpoint}
                 graph={graph}
                 source={card.key}
@@ -841,85 +823,5 @@ function RecordInspector({
         )
       )}
     </>
-  );
-}
-
-function Expansion({
-  graph,
-  source,
-  action,
-}: {
-  graph: GraphRef;
-  source: GraphKey;
-  action: { api: string; endpoint: string; label: string; map: ResultMapping };
-}) {
-  const batch = useRef<ReturnType<Unravel["createResultBatch"]> | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState<number>();
-  const [more, setMore] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(
-    () => () => {
-      batch.current?.cancel();
-      batch.current = null;
-    },
-    [],
-  );
-  async function expand() {
-    const engine = graph.current!;
-    const request = (batch.current ??= engine.createResultBatch(
-      "mock",
-      { ...action, variables: { id: source.id } },
-      { parent: source },
-    ));
-    if (busy || request.pending) return;
-    setBusy(true);
-    try {
-      const page = await request.loadMore();
-      if (request !== batch.current || graph.current !== engine) return;
-      const { entities, relationships } = normalizeResults(
-        configuration,
-        action.map,
-        page.rows,
-        source,
-      );
-      const additions = await prepareAdditions(engine, entities, source);
-      if (request !== batch.current || graph.current !== engine) return;
-      // Re-discovering visible demo records must not create unsaved work.
-      const edits: GraphEdit[] = additions
-        .filter((entity) => !engine.graph.getEntity(entity.key))
-        .map((entity) => ({
-          operation: "upsertEntity",
-          entity,
-        }));
-      for (const relationship of relationships)
-        if (!engine.graph.getRelationship(relationship))
-          edits.push({ operation: "upsertRelationship", relationship });
-      if (edits.length) {
-        const before = engine.graph.entityKeys().length;
-        engine.graph.batch(edits);
-        if (engine.graph.entityKeys().length > before) engine.fitToScreen();
-      }
-      setLoaded(page.loaded);
-      setMore(page.hasMore);
-      setFailed(false);
-    } catch {
-      if (request === batch.current) setFailed(true);
-    } finally {
-      if (request === batch.current) setBusy(false);
-    }
-  }
-  return (
-    <button
-      className={css.expand}
-      onClick={() => void expand()}
-      disabled={busy || (loaded !== undefined && !more)}
-    >
-      {failed ? "Retry · " : more ? "Load more · " : ""}
-      {action.label}
-      <span>
-        {loaded === undefined ? "＋" : loaded === 0 ? "None" : loaded}
-      </span>
-    </button>
   );
 }

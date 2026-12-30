@@ -72,7 +72,7 @@ While paused, graph additions appear at their starting coordinates, existing car
 
 ## Moving cards
 
-With card display and navigation enabled, drag a selected card to move and pin the group. Read `engine.selectedCards` for current positions and pin states. Call `engine.unpinSelected()` to release all selected pins in one command. With physics enabled, `engine.replayLayout()` starts the seeded simulation again on the current graph and preserves manual pins.
+With card display and navigation enabled, drag a selected card to move and pin the group. Read `engine.selectedCards` for current positions and pin states. Call `engine.pinSelected()` to fix selected cards at their current coordinates or `engine.unpinSelected()` to release them. Each operation records only changed cards as one layout command. The web app uses `engine.cardAt()` to resolve the context target and `engine.worldToScreen()` to anchor keyboard menus to the last selected card. Opening the menu does not dispatch configured requests. With physics enabled, `engine.replayLayout()` starts the seeded simulation again on the current graph and preserves manual pins.
 
 ## Camera and canvas
 

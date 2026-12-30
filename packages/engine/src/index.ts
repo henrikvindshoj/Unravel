@@ -235,8 +235,11 @@ export class Unravel {
   get selectedCards() {
     return this.#mounted.selectedCards();
   }
+  pinSelected() {
+    this.#mounted.setSelectedPinned(true);
+  }
   unpinSelected() {
-    this.#mounted.unpinSelected();
+    this.#mounted.setSelectedPinned(false);
   }
   setReducedMotion(reduce: boolean) {
     this.#mounted.setReducedMotion(reduce);
