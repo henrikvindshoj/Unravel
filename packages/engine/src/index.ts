@@ -1,3 +1,7 @@
+export {
+  validateConfiguration,
+  type ConfigurationError,
+} from "./configuration/validate.js";
 import type { HistoryOptions } from "./core/history.js";
 export type { HistoryOptions };
 export type { GraphEdit, Placement } from "./core/edits.js";

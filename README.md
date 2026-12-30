@@ -22,7 +22,7 @@ Drag empty space or scroll with two fingers to pan. Pinch or turn the mouse whee
 
 Each scenario settles using D3 force simulation. Choose **Replay layout** to watch the cards spread into place again. With reduced motion enabled, the preview goes straight to the settled graph. The simulation stops when idle. The layout uses the measured width and height of each card to keep movable cards apart.
 
-The app uses the current canvas engine, [JSON card settings](apps/web/src/demo/cards.json) and [relationship settings](apps/web/src/demo/relationships.json). Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Interactive expansion is still in development.
+Before creating the graph, the preview validates its [banking configuration](apps/web/src/demo/preview.json) against [schema 1.0](docs/configuration/README.md). If validation fails, the preview lists the affected fields. The same file defines cards and relationships. Solid arrows show ownership and payment direction. Dashed lines link people to devices and addresses. Click a line or its label to inspect both endpoints. Interactive expansion is still in development.
 
 In **Parallel transfers**, click each curve to inspect its payment ID, amount, accounts and date. The dashed loop summarises the route from Alice through Liva and back (P420 and P672). It counts as a connection and adds no payment to the dataset.
 

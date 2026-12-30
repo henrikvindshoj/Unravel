@@ -4,6 +4,16 @@ This is the production contract. The archived prototype uses a separate inline d
 
 ## Loading and validation
 
+Call `validateConfiguration` from `@unravel/engine` with parsed JSON. It returns an empty array for a structurally valid configuration, or a list of `{ path, message }` errors. For example, a missing link identity points to `$.entities.customer.actions.payments.map.links[0].id`. Indexes start at zero. Names containing punctuation use quoted brackets.
+
+The engine compiles the bundled draft 2020-12 schema with Ajv on first use and reuses the validator. It leaves the input unchanged and never fetches a document’s `$schema` URL. Only the chosen authentication and pagination variants contribute field errors.
+
+The [banking preview](../../apps/web/src/demo/preview.json) validates its bundled settings before generating synthetic data. Its search runs locally. The API and request declarations illustrate the required structure and are never dispatched. See example errors in [dark](../images/configuration-dark.png) and [light](../images/configuration-light.png) mode.
+
+### Further checks before enabling requests
+
+Structural validation alone cannot verify references, resolve templates or authorize network access. The following requirements also apply when implementing configuration loading and transport.
+
 Use the [JSON Schema](../../schemas/config.schema.json) locally. Its canonical ID is a resolver key. Register schemas in memory without remote resolution. A workspace contains one configuration. Validate all references before transport. Reject unknown keys, unsafe headers, unresolved aliases, executable expressions, missing stable IDs and unsupported connectors. Errors identify the failing JSON path, expected value and known alternatives.
 
 ## Entities and relationships
