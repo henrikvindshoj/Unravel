@@ -67,6 +67,11 @@ export class CanvasRenderer {
   #layout?: ForceLayout;
   #drag: { origin: CameraPoint; before: Placement[] } | undefined;
 
+  #restore: Placement[] | undefined;
+  captureLayout() {
+    this.#cancelDrag();
+    return this.#restore ?? this.#scene?.placements(this.#nodes);
+  }
   selectedCards() {
     return structuredClone(
       this.#scene?.placements(this.source?.selection() ?? []) ?? [],
@@ -97,6 +102,14 @@ export class CanvasRenderer {
   }
   applyLayout(cards: Placement[], undo: boolean) {
     this.#cancelDrag();
+    // Multiple undo commands can arrive before the restored scene is drawn.
+    if (this.#restore) {
+      const updates = new Map(cards.map((card) => [identity(card.key), card]));
+      this.#restore = this.#restore.map(
+        (card) => updates.get(identity(card.key)) ?? card,
+      );
+      return;
+    }
     this.#scene?.place(cards);
     this.#layout?.place(
       cards.map((c) => ({ ...c, id: identity(c.key) })),
@@ -303,7 +316,8 @@ export class CanvasRenderer {
     this.#theme = theme;
     this.#schedule();
   }
-  invalidate() {
+  invalidate(restoredLayout?: Placement[]) {
+    this.#restore = restoredLayout;
     this.#cancelDrag();
     this.#dirty = true;
     this.#schedule();
@@ -334,6 +348,15 @@ export class CanvasRenderer {
       const context = canvas.getContext("2d");
       if (this.source && context) {
         this.#scene = new CardScene(context, this.source, this.#layout);
+        // Wait for the restored IDs and links before positioning the cards.
+        if (this.#restore) {
+          this.#scene.place(this.#restore);
+          this.#layout?.place(
+            this.#restore.map((card) => ({ ...card, id: identity(card.key) })),
+            true,
+          );
+          this.#restore = undefined;
+        }
       }
       canvas.setAttribute(
         "aria-label",

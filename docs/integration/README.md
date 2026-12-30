@@ -60,6 +60,10 @@ engine.redo()
 
 Removal edits take a key and the operation `removeEntity` or `removeRelationship`. A failed batch rolls back without consuming history. Read `engine.graph.history` for `canUndo`, `canRedo` and `bytes`. Undo and redo return false at the ends. Call `engine.graph.clearHistory()` after loading a baseline to keep the graph and discard both directions.
 
+## Removing selected cards
+
+Call `engine.graph.removeSelected()` to remove the current selection and its incident links as one command. It returns false for an empty selection and leaves redo intact. The change clears the selection. Undo restores cards, links and layout without reselecting cards. A mounted card scene includes the recovered placements in the optional `graphChanged.restoredLayout` field on undo.
+
 ## Pausing physics
 
 After initialization, call `engine.pausePhysics()` and `engine.resumePhysics()` and read `engine.physicsPaused`. These calls are idempotent and do not enter undo history. Without `display.physics` they have no effect and the getter returns false. Use the getter to distinguish an explicit pause from an idle simulation. The existing `onSettling` callback reports actual simulation activity.

@@ -66,7 +66,9 @@ export class Unravel {
     navigation,
     history,
   }: MountOptions) {
-    this.#graph = new GraphSession(history);
+    this.#graph = new GraphSession(history, () =>
+      this.#renderer?.captureLayout(),
+    );
     this.#display = display;
     this.#navigation = navigation;
     this.#container = container;
@@ -78,7 +80,9 @@ export class Unravel {
       throw new Error("Cannot initialize a disposed Unravel instance");
     if (this.#renderer) return;
     // The initial snapshot already includes all pre-mount edits.
-    this.#graph.on("graphChanged", () => this.#renderer?.invalidate());
+    this.#graph.on("graphChanged", ({ restoredLayout }) =>
+      this.#renderer?.invalidate(restoredLayout),
+    );
     this.#graph.on("layoutChanged", ({ cards, undo }) =>
       this.#renderer?.applyLayout(cards, undo),
     );

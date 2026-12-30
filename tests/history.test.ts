@@ -177,3 +177,47 @@ it("shares graph history with group moves and restores pins across removal", () 
   graph.commitLayout({ before: after, after: before });
   expect(graph.redo()).toBe(false);
 });
+
+it("removes a selection in one transaction without cascading across shared or parallel edges", async () => {
+  const graph = new GraphSession();
+  const c = { type: "account", id: "001" },
+    d = { ...c, id: "002" };
+  const links = [
+    edge,
+    { ...edge, key: { ...edge.key, id: "parallel" } },
+    { ...edge, from: b, to: a },
+    { ...edge, to: a },
+    { ...edge, from: b, to: c },
+    { ...edge, from: c, to: d },
+  ];
+  graph.batch([
+    add(a),
+    add(b),
+    add(c),
+    add(d),
+    ...links.map((relationship) => ({
+      operation: "upsertRelationship" as const,
+      relationship,
+    })),
+  ]);
+  const original = graph.snapshot();
+  const changed = vi.fn();
+  graph.on("graphChanged", changed);
+  graph.select([a, b]);
+  expect(graph.removeSelected()).toBe(true);
+  expect(graph.selection()).toEqual([]);
+  expect(graph.snapshot()).toEqual({
+    entities: original.entities.slice(2),
+    relationships: links.slice(-1),
+  });
+  expect(graph.removeSelected()).toBe(false);
+  await Promise.resolve();
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(changed.mock.calls[0]![0].removed).toHaveLength(7);
+  expect(graph.undo()).toBe(true);
+  expect(graph.snapshot()).toEqual(original);
+  expect(graph.selection()).toEqual([]);
+  expect(graph.removeSelected()).toBe(false);
+  expect(graph.redo()).toBe(true);
+  expect(graph.entityKeys()).toEqual([c, d]);
+});

@@ -185,23 +185,33 @@ export function Banking() {
     inspect(undefined);
     search("");
   }
+  function removeSelected() {
+    if (!graph.current?.graph.removeSelected()) return false;
+    close();
+    return true;
+  }
   function step(action: "undo" | "redo") {
     if (graph.current?.[action]()) close();
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.altKey ||
-        !(e.ctrlKey || e.metaKey) ||
-        e.key.toLowerCase() !== "z"
-      )
-        return;
+      if (e.defaultPrevented || e.altKey || e.isComposing) return;
       if (
         e.target instanceof HTMLElement &&
-        (e.target.isContentEditable || e.target.matches("input,textarea"))
+        (e.target.isContentEditable ||
+          e.target.matches("input,textarea,select"))
       )
         return;
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        (e.key === "Delete" || e.key === "Backspace")
+      ) {
+        if (!e.repeat && removeSelected()) e.preventDefault();
+        return;
+      }
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
       e.preventDefault();
       step(e.shiftKey ? "redo" : "undo");
     }
@@ -366,9 +376,12 @@ export function Banking() {
           </button>
         </div>
       </header>
-      {timeline.canRedo && !timeline.ids.size && (
-        <button className={css.restore} onClick={() => step("redo")}>
-          Redo first addition
+      {!timeline.ids.size && (timeline.canUndo || timeline.canRedo) && (
+        <button
+          className={css.restore}
+          onClick={() => step(timeline.canUndo ? "undo" : "redo")}
+        >
+          {timeline.canUndo ? "Undo removal" : "Redo first addition"}
         </button>
       )}
       {count > 0 && (
@@ -387,11 +400,18 @@ export function Banking() {
               Unpin {pins}
             </button>
           )}
+          <button
+            onClick={removeSelected}
+            title="Remove from canvas (Delete or Backspace)"
+            aria-label="Remove from canvas"
+          >
+            Remove
+          </button>
         </div>
       )}
       <footer className={css.status}>
-        {timeline.ids.size} entities · {timeline.links}{" "}
-        {timeline.links === 1 ? "connection" : "connections"}
+        {timeline.ids.size} {timeline.ids.size === 1 ? "entity" : "entities"} ·{" "}
+        {timeline.links} {timeline.links === 1 ? "connection" : "connections"}
       </footer>
       <div
         ref={tools}

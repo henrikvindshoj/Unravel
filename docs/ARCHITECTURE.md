@@ -63,6 +63,12 @@ Each session retains one timeline of UTF-8 encoded JSON deltas with a cursor. Th
 
 Each delta stores the previous and next normalized record and its insertion order. Entity removal includes incident links. Undo applies inverses in reverse order. Redo uses the recorded data without a connector. A batch publishes one transaction with the net changes by typed identity. Selection, camera and inspection do not create commands. Removing a selected entity prunes the selection, and restoring it leaves it unselected.
 
+### Removing selected cards
+
+The session batches the selected typed keys in a single transaction. Removing an endpoint unlinks its incident relationships once, including self-loops and edges between selected cards. Other cards survive even when their last connection disappears.
+
+A mounted card scene supplies its world coordinates and pin states for removal history. The byte limit includes this layout because remaining cards can move after removal. Undo restores the records and insertion order first, then applies the saved positions to the rebuilt scene before drawing. The current camera and pause state stay in effect.
+
 ### Relationship routing
 
 With card display enabled, `display.relationships` maps relationship types to display settings. Each label can interpolate fields from the relationship record, for example `{{amount}} DKK`. Set `directed` to draw an arrow at the target, `style` to `solid` or `dashed`, and optionally `color` to a six-digit hex colour. Unconfigured links use a solid theme stroke without a label or arrow.
