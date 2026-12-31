@@ -197,3 +197,55 @@ test("failed and cancelled replacements preserve the active banking graph and hi
     "7 entities · 6 connections",
   );
 });
+
+test("session credentials leave no browser storage and clear on pagehide with settings hidden", async ({
+  page,
+  context,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  let requests = 0,
+    leaked = false;
+  const marker = "synthetic-session-canary";
+  async function checkStorage() {
+    const counts = await page.evaluate(async () => [
+      localStorage.length,
+      sessionStorage.length,
+      (await indexedDB.databases()).length,
+      (await caches.keys()).length,
+    ]);
+    expect(counts).toEqual([0, 0, 0, 0]);
+    expect((await context.cookies()).length).toBe(0);
+    expect(page.url().includes(marker)).toBe(false);
+  }
+  page.on("console", (message) => {
+    if (message.text().includes(marker)) leaked = true;
+  });
+  await page.goto("/");
+  await button("Load configuration").click();
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles("configurations/banking-access.json");
+  await button("Start empty workspace").click();
+  context.on("request", () => {
+    requests++;
+  });
+  await button("Set token for bank").click();
+  await page.getByLabel("Bearer token").fill(marker);
+  await button("Use for session").click();
+  await expect(button("Forget bank")).toBeVisible();
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
+  await checkStorage();
+  await button("Settings").click();
+  await expect(button("Forget bank")).toBeHidden();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new PageTransitionEvent("pagehide", { persisted: true }),
+    ),
+  );
+  await button("Settings").click();
+  await expect(button("Set token for bank")).toBeVisible();
+  await checkStorage();
+  expect(leaked).toBe(false);
+  expect(requests).toBe(0);
+});

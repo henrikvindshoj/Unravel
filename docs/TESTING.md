@@ -166,3 +166,7 @@ Download the `playwright-report-<attempt>` artifact from the GitHub Actions run 
 ## Desktop accessibility
 
 See the [desktop review](ACCESSIBILITY.md) for installed browser observations, automated contrast and motion checks, screenshots and known limitations.
+
+## Privacy and runtime licenses
+
+Follow the [production review](PRIVACY_REVIEW.md) to reproduce the offline network trace and verify the notices in both build outputs.

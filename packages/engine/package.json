@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsc --outDir dist --declaration"
+    "build": "tsc --outDir dist --declaration && node ../../tools/notices.ts"
   },
   "dependencies": {
     "ajv": "^8.17.1",
