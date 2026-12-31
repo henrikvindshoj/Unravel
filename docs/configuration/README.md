@@ -2,6 +2,8 @@
 
 This is the production contract. The archived prototype uses a separate inline dataset. Start with [banking](../../configurations/banking.json) for the desired API shapes or [GitHub](../../configurations/github.json) for multi-entity mapping. The bank hostname is illustrative. Neither sample contains credentials.
 
+Run the [fixture walkthrough](../EXAMPLES.md) to compare the same payment mapped as a card or a connection, and see two row aliases share an author. It also covers missing credentials, paging and recovery.
+
 ## Search endpoints
 
 Each entry in `search` declares a request and its result mapping. Provide a distinct `label` to identify a failed endpoint. **All types** queries every entry. Selecting a type limits requests to entries that map that type. One checked result adds the entire mapped row, including any associated entities and links. Review API origins before submitting a query. See the [offline banking configuration](../../apps/web/src/demo/preview.json) for six search definitions with their own cursors.

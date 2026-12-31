@@ -1,0 +1,83 @@
+# Follow a payment and connect your own data
+
+Use the banking preview to explore a graph immediately. Use the fixture tests to change a JSON mapping or integrate the engine without sending data to a live API.
+
+## Build from a fresh clone
+
+Use Git, Node.js 24 or later and pnpm 11.25.0, the version pinned in [package.json](../package.json). If pnpm is missing, install it with `npm install --global pnpm@11.25.0`. Run these commands in a terminal.
+
+```sh
+git clone https://github.com/henrikvindshoj/Unravel.git
+cd Unravel
+pnpm install --frozen-lockfile
+pnpm test:examples
+pnpm build
+pnpm --filter @unravel/web preview --host 127.0.0.1 --port 4174 --strictPort
+```
+
+Open [the home screen](http://127.0.0.1:4174/) while the server is running. Stop it with Ctrl+C. If 4174 is busy, use another free port in the command and links. After editing the app or bundled preview JSON, rebuild and reload. The fixture tests read files directly.
+
+## Follow one payment in the browser
+
+Choose **Open banking preview**. Start in **Shared device** with 7 entities and 6 connections. The [bundled configuration](../apps/web/src/demo/preview.json) and [local connector](../apps/web/src/demo/mock.ts) serve synthetic records. No sign-in is needed. The walkthrough works offline after the app has loaded.
+
+| Action | Expected result |
+|---|---|
+| Right-click Henrik Larsen (U101) and choose **Outgoing payments**. | The first ten payments bring the graph to 17 entities and 16 connections. |
+| Search for `P401`, click its result name and choose **Receiving customer**. | The receiver U102 joins the graph. The count is 18 entities and 17 connections. |
+| Search for `U101` and click its name. | The inspector remembers **10 of 17** outgoing payments for this customer. |
+| Choose **Load more · Outgoing payments**. | The last seven payments bring the graph to 25 entities and 24 connections. |
+| Choose **Undo**, then **Redo**. | The count returns to 18, then 25. Neither step requests more data. |
+
+Clicking a result name inspects it. Checking the box selects it for addition. The [browser test](../tests/browser/expansion.spec.ts) follows this sequence.
+
+## Try a configuration file
+
+From home choose **Load configuration** and select [banking-access.json](../configurations/banking-access.json). Review the API origins and choose **Start empty workspace**. Open the bank token prompt, check the destination, then cancel. These are placeholder servers. Do not enter real credentials. Use the fixture tests below to simulate a successful request.
+
+For your own API, copy [banking.json](../configurations/banking.json), replace the API base URL with a trusted HTTPS endpoint, and match the search path and `resultsPath` to the response. Set each entity's `id` to a stable field. Check the [configuration reference](configuration/README.md) before adding actions. Load the copy, review the origin and start a workspace. Enter a query and press Enter. The API must allow the app origin through CORS. A file opened in the app can contact real services, including the GitHub sample.
+
+## Run the developer examples
+
+Run `pnpm test:examples` from the repository root. Start with [the executable examples](../tests/examples.test.ts). Each test loads a configuration through the public engine, selects a single fixture result, and disposes its own instance. The HTTP fixtures run only in the tests. Unexpected network requests fail the suite. The [integration reference](integration/README.md) explains the individual calls.
+
+### Payment cards and offset paging
+
+[banking.json](../configurations/banking.json) maps search results from `items`. The test searches for Henrik and adds U101. Creating the payments expansion sends no request. The first call to `loadMore()` sends `offset=0&limit=20`. The second starts at 20 and returns one remaining row. The short page ends the batch. Following P401's **Receiver** action gives 23 entities and 22 connections.
+
+The two page sizes in this guide are intentional. The browser preview slices 17 local payments in groups of ten. The REST test generates 21 payments and uses offsets of 20. Both wait for the user to request the next page. The [cursor example](configuration/README.md#cursor-and-next-url-examples) also runs against a fixture and verifies that `a+/=` arrives encoded exactly once.
+
+### Direct connections and authentication
+
+[banking-access.json](../configurations/banking-access.json) represents that same payment as a **Direct transfers** link. Compare the mappings for a row with an outer payment ID and a nested receiver.
+
+| Mapping | Source | Destination | Link ID |
+|---|---|---|---|
+| `payments` in banking.json | `$source` is customer U101 | `result` is payment P401 from the whole row | P401 |
+| `transfers` in banking-access.json | `$source` is customer U101 | `result` is customer U102 from `receiver` | P401 |
+
+The bank search uses a bearer token. The transfer request uses the partner's `X-Partner-Key`. Both declarations use the lookup name `session`, but each has a different API and origin. The test confirms that a missing partner key stops dispatch, then sets a synthetic key and retries the same action. Only the partner header goes to the partner. The result is one transfer between two customers.
+
+In a host, use [runtime credentials](integration/README.md#runtime-credentials) after confirming each destination. Keep values out of JSON, source control and URLs. Clear the session on teardown. Saved workspaces exclude session credentials but retain configuration and full records.
+
+### Multiple aliases and a custom connector
+
+The GitHub test copies [github.json](../configurations/github.json) and assigns the connector name `fixture`. It registers a handler with `engine.registerConnector` and passes `engine.connectors.names` to `loadConfiguration`. Omitting the trusted name fails validation. The handler checks the endpoint template, variables and page parameters, honors cancellation and returns local JSON. Configuration files cannot install a connector.
+
+Search finds [example-lab/atlas](../tests/fixtures/github/repositories.json). Its **Issues and pull requests** action maps each [row](../tests/fixtures/github/issues.json) twice. The alias `result` selects the issue and `author` selects its nested `user`. The links run from `$source` to `result` and from `author` to `result`. Both rows share author 101. Repository 101 remains distinct because identity includes the type. Expect four entities and four connections.
+
+### Embed the graph
+
+The workspace app imports `@unravel/engine` from [the local package](../packages/engine/package.json). Open [Two embedded graphs](http://127.0.0.1:4174/vanilla.html?adapters). Find Henrik under Household. Choose JSON under Business and find Operations. Remove Henrik through the context menu and undo. The Business output stays unchanged. Compare [plain TypeScript](../apps/web/src/embedded.ts) with the [React host](../apps/web/src/Banking.tsx). The [adapter tests](../tests/browser/adapters.spec.ts) exercise both hosts.
+
+## Troubleshooting
+
+| Symptom | Check or recovery |
+|---|---|
+| A file loads but the canvas is empty | A configuration defines a workspace. Search and add a result, or open the banking preview for seeded data. |
+| Unknown connector | Register it in the host before loading, then pass the registered names to validation. Only the bundled banking preview provides its demo connector automatically. |
+| Search succeeds but mapping fails | Check the envelope at `resultsPath`, the row index, nested alias paths and IDs. A missing author rejects the entire GitHub page. Fix the data and retry. |
+| A page repeats or Load more ends early | Reuse the same batch, check the configured query names and verify whether the API returns a total, a token or a next URL. Never pre-encode the cursor. |
+| No request or a 401 | Confirm the API and origin in Settings. Set the required token or key and explicitly retry. For 403, check permissions. |
+| Network error | Check HTTPS, the base path and CORS, including authorization headers. Use the final endpoint directly because redirects are rejected. |
+| Only the example tests work | The simulated servers exist only inside the test process. Use the bundled preview or configure an API you control. |

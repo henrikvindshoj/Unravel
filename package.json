@@ -16,7 +16,8 @@
     "lint": "eslint packages apps tests tools playwright.config.ts vitest.config.ts",
     "benchmark:fixtures": "node tests/performance/benchmark.ts",
     "test:browser": "playwright test",
-    "benchmark:interactive": "pnpm --filter @unravel/web exec vite build ../../tests/performance && node tests/performance/run.ts"
+    "benchmark:interactive": "pnpm --filter @unravel/web exec vite build ../../tests/performance && node tests/performance/run.ts",
+    "test:examples": "vitest run tests/examples.test.ts tests/github.test.ts tests/pagination.test.ts tests/continuation.test.ts tests/credentials.test.ts tests/adapters.test.ts tests/guide.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

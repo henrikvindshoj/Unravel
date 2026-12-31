@@ -170,3 +170,14 @@ See the [desktop review](ACCESSIBILITY.md) for installed browser observations, a
 ## Privacy and runtime licenses
 
 Follow the [production review](PRIVACY_REVIEW.md) to reproduce the offline network trace and verify the notices in both build outputs.
+
+## Guide verification
+
+Follow [the setup and examples](EXAMPLES.md) in a fresh clone. Run `pnpm test:examples` to exercise the shipped JSON configurations and compile the TypeScript and React excerpts against the public workspace package. The compiler supplies host declarations for the excerpts. The executable fixture tests and real browser journeys check behavior separately.
+
+After building, leave port 4173 available for Playwright's temporary server and run the walkthrough checks.
+
+```sh
+pnpm exec playwright install --only-shell chromium
+pnpm test:browser tests/browser/expansion.spec.ts tests/browser/adapters.spec.ts tests/browser/journeys.spec.ts tests/browser/workspace.spec.ts --project=chromium
+```
