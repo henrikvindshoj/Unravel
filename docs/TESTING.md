@@ -181,3 +181,7 @@ After building, leave port 4173 available for Playwright's temporary server and 
 pnpm exec playwright install --only-shell chromium
 pnpm test:browser tests/browser/expansion.spec.ts tests/browser/adapters.spec.ts tests/browser/journeys.spec.ts tests/browser/workspace.spec.ts --project=chromium
 ```
+
+## Static hosting
+
+Follow the [distribution checks](DISTRIBUTION.md#verify-the-distribution) for root and project paths, module loading and offline exploration.
