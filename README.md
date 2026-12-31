@@ -97,7 +97,7 @@ The configuration stays in memory until you reload or leave the page. Loading th
 
 Download [the standalone prototype](prototypes/unravel-v1.html) and open it locally in a desktop browser. Choose **Explore banking demo**, then right-click Henrik Larsen and Peter Madsen in turn and select **Devices**. Inspect the shared MacBook. Shift-click both customers to try a group action.
 
-The prototype uses fictional local data and an earlier file format. Use sample data only. The production engine and REST support are in development.
+The prototype uses fictional local data and an earlier file format. Use sample data only. Use the current app for configurable REST connections.
 
 ## Static distribution
 
@@ -105,6 +105,7 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 
 ## Follow development
 
+- [v0.1.0 candidate evidence and release decision](docs/RELEASE-0.1.0.md)
 - [Requirements and user journeys](docs/PRODUCT_SPECIFICATION.md)
 - [Design system](docs/DESIGN_SYSTEM.md) and [technical design](docs/ARCHITECTURE.md)
 - [Configuration guide](docs/configuration/README.md) and [engine integration guide](docs/integration/README.md)
