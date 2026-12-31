@@ -2,6 +2,8 @@
 
 Discover how things connect. Unravel is a desktop browser graph explorer for investigators, analysts and people working with linked records.
 
+New to Unravel? [Build the app and follow a payment](docs/EXAMPLES.md) using the offline preview, then try the runnable configuration and connector examples.
+
 ## Start exploring
 
 The [home screen](docs/images/start-dark.png) starts without a graph or external requests. Use Tab to move between controls and Enter to choose a starting point. Escape closes a dialog.
@@ -19,7 +21,7 @@ Run the engine without a DOM or mount it with independent search, context menu a
 
 ## Try the production banking preview
 
-Run `pnpm install --frozen-lockfile` and `pnpm dev`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Click a result name to inspect it or check its box to select it for addition. The preview runs locally without API requests.
+Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm --filter @unravel/web preview`, then choose **Open banking preview** or append `?banking` to the app URL. Switch between six scenarios, hover or click cards for full values, and search all 1,940 synthetic records. Click a result name to inspect it or check its box to select it for addition. The preview runs locally without API requests.
 
 Try **Alice Holm** in **Shared device** with **All types** selected. Check U102 and A002, then choose **Add selected (2)**. Undo removes both new cards together. Changing the type filter keeps checked rows. Editing the query or pressing Escape clears the selection. [Dark search](docs/images/search-dark.png) · [Light search](docs/images/search-light.png)
 

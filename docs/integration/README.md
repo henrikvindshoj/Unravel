@@ -1,5 +1,7 @@
 # Engine integration
 
+Start with the [runnable examples](../EXAMPLES.md) for a complete search, expansion and authentication flow. The snippets below are independent excerpts. Their host supplies the DOM elements, validated configuration, active engine, selected records, request controller and credential prompt where referenced. The [guide test](../../tests/guide.test.ts) compiles each excerpt against the workspace package.
+
 ## Graph events available now
 
 Use the graph owned by an engine instance to receive notifications. A standalone GraphStore has no listeners. These operations update the in-memory graph. Pass display settings to render cards and links and navigation settings for pointer selection. Omit the container for headless operation.
@@ -203,9 +205,11 @@ if (scope) {
   if (value !== undefined) session.set(scope, value);
 }
 engine.registerConnector("rest", createRestConnector(configuration.apis, session.provide));
-// On workspace teardown
-engine.dispose();
-session.clear();
+// Call when this workspace closes.
+function teardown() {
+  session.clear();
+  engine.dispose();
+}
 ```
 
 A session matches the API name, canonical HTTPS origin including non-default port, auth type, header and lookup name. A custom provider must verify the entire scope against its own trusted destinations before releasing a value. Never use a configuration-supplied lookup name alone. Keep each session private to its workspace. Use `session.remove(scope)` to forget one value. A host owns its provider and must clear any stored values on teardown.
@@ -304,9 +308,11 @@ The [banking preview](../../apps/web/src/Banking.tsx) and [configured workspace]
 
 ```tsx
 import { useEffect, useRef, useState } from "react";
-import { Unravel, type CardOptions, type Inspection } from "@unravel/engine";
+import { Unravel, type MountOptions, type Inspection } from "@unravel/engine";
 
-export function EmbeddedGraph({ display }: { display: CardOptions }) {
+type Display = NonNullable<MountOptions["display"]>;
+
+export function EmbeddedGraph({ display }: { display: Display }) {
   const host = useRef<HTMLDivElement>(null);
   const [detail, show] = useState<Inspection>();
   useEffect(() => {
