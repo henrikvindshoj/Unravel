@@ -359,6 +359,17 @@ export class GraphSession {
     return first;
   }
 
+  /** Keep the session and its history. Refuse a clear that cannot be undone. */
+  clearCanvas() {
+    const keys = this.entityKeys();
+    if (!keys.length) return false;
+    this.#commit(
+      keys.map((key) => ({ operation: "removeEntity", key })),
+      true,
+    );
+    return true;
+  }
+
   removeSelected() {
     this.#active();
     if (!this.#selected.length) return false;

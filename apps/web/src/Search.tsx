@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   searchSources,
   addSearchResults,
@@ -76,7 +82,8 @@ export function Search({
     change("");
     input.current?.focus();
   }
-  useEffect(() => () => addition.current?.abort(), []);
+  // Clearing the canvas remounts Search. Cancel a pending addition before paint.
+  useLayoutEffect(() => () => addition.current?.abort(), []);
   useEffect(() => {
     if (!query) {
       pick(new Map());

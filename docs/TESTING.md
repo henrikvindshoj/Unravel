@@ -141,3 +141,7 @@ Run `pnpm test:browser tests/browser/refresh.spec.ts` after building. Compare th
 ## PNG export
 
 Run `pnpm test:browser tests/browser/png.spec.ts` against a production build. Compare the [dark](images/png-dark.png) and [light](images/png-light.png) previews. Pan and zoom until a card is offscreen. Verify that both resolutions include the entire graph, especially the loop and curved labels in Parallel transfers. The tests decode the downloaded image, inspect the background and margins, and compare the saved camera and layout before and after export. See `tests/png.test.ts` for image limits and extreme aspect ratios.
+
+## Workspace menu
+
+Run `pnpm test:browser tests/browser/workspace-menu.spec.ts` after building. Compare the [menu](images/workspace-menu-dark.png) and [clear confirmation](images/workspace-menu-light.png). Check keyboard navigation past disabled actions, cancellation, single-step undo and redo, and an empty workspace saved and reopened offline. In a configured workspace, verify that clearing keeps the session credential and that going home warns about unsaved changes.

@@ -29,7 +29,7 @@ import { recoveryExample } from "./demo/recovery";
 import { ConfigurationDialog } from "./ConfigurationDialog";
 import { Workspace } from "./Workspace";
 import css from "./App.module.css";
-import ui from "./Configuration.module.css";
+import { Confirmation } from "./Confirmation";
 
 const sceneHeights: Record<string, number> = {
   "Common recipient": 684,
@@ -82,13 +82,6 @@ function BankingGraph({
 }: BankingProps) {
   const [leaving, leave] = useState<number | "home">();
   const [dirty, setDirty] = useState(false);
-  const leavingDialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (leaving === undefined) return;
-    const dialog = leavingDialog.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [leaving]);
   useEffect(() => {
     if (!dirty) return;
     function warn(e: BeforeUnloadEvent) {
@@ -141,6 +134,7 @@ function BankingGraph({
     return () => motion.removeEventListener("change", change);
   }, [motion]);
   const [theme, setTheme] = useState<Theme>(startTheme ?? initialTheme);
+  const [searchVersion, resetSearch] = useState(0);
   const [query, search] = useState("");
   const [selected, inspect] = useState<Inspection>();
   const [timeline, setTimeline] = useState({
@@ -374,9 +368,6 @@ function BankingGraph({
         if (!e.repeat && removeSelected()) e.preventDefault();
         return;
       }
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
-      e.preventDefault();
-      step(e.shiftKey ? "redo" : "undo");
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -434,6 +425,15 @@ function BankingGraph({
       />
       <header className={css.header}>
         <Workspace
+          label={restored?.name ?? "Banking preview"}
+          dirty={dirty}
+          empty={!timeline.ids.size}
+          onStep={step}
+          onClear={() => {
+            graph.current!.graph.clearCanvas();
+            close();
+            resetSearch((i) => i + 1);
+          }}
           onRefresh={() => {
             close();
             setRefresh("graph");
@@ -456,7 +456,7 @@ function BankingGraph({
           onSearch={() => graph.current?.ui.search()}
         />
         <Search
-          key={index}
+          key={index + "-" + searchVersion}
           graph={graph}
           input={searchBar}
           config={demoConfig}
@@ -549,6 +549,17 @@ function BankingGraph({
           </button>
         </div>
       </header>
+      {!timeline.ids.size &&
+        !timeline.canUndo &&
+        !timeline.canRedo &&
+        !query && (
+          <button
+            className={css.restore}
+            onClick={() => graph.current?.ui.search()}
+          >
+            Search records to start
+          </button>
+        )}
       {!timeline.ids.size && (timeline.canUndo || timeline.canRedo) && (
         <button
           className={css.restore}
@@ -670,41 +681,19 @@ function BankingGraph({
         />
       )}
       {leaving !== undefined && (
-        <dialog
-          ref={leavingDialog}
-          className={ui.dialog}
-          aria-labelledby="discard-title"
-          onKeyDown={(e) => e.stopPropagation()}
-          onCancel={(e) => {
-            e.preventDefault();
-            e.currentTarget.close();
-            leave(undefined);
-          }}
+        <Confirmation
+          title="Discard unsaved changes?"
+          confirm="Discard changes"
+          onCancel={() => leave(undefined)}
+          onConfirm={() => navigate(leaving, true)}
         >
-          <h2 id="discard-title">Discard unsaved changes?</h2>
           <p>
             {leaving === "home"
               ? "Going home"
               : "Switching to " + views[leaving]!.name}{" "}
             will discard your changes to {name} and its undo history.
           </p>
-          <div className={ui.actions}>
-            <button
-              onClick={() => {
-                leavingDialog.current?.close();
-                leave(undefined);
-              }}
-            >
-              Keep editing
-            </button>
-            <button
-              className={ui.primary}
-              onClick={() => navigate(leaving, true)}
-            >
-              Discard changes
-            </button>
-          </div>
-        </dialog>
+        </Confirmation>
       )}
       {exporting && (
         <ExportPng

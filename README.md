@@ -33,7 +33,11 @@ Inspect U101 to see the account count fetched on inspection. A001 gets its total
 
 To try recovery offline, open `?banking&recovery=slow`, search for **Payment** and choose **Load more**. Cancel within five seconds, then choose **Retry**. The first 20 results stay visible and the next page starts at P421. Use `?banking&recovery=500` for a simulated service failure. Each example affects only the first continuation in a scenario. Normal searches have no artificial delay.
 
-The preview opens in dark mode. Choose **Light theme** to switch. Open the **Unravel** menu with Enter, use the arrow keys to select an action and press Escape to return. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
+The **Unravel** menu is available in both the banking preview and configured workspaces. Use **Ctrl/⌘+O** to open a local workspace, **Ctrl/⌘+S** to save and **Ctrl/⌘+Shift+E** to export PNG. Use the menu if your browser reserves a shortcut. Arrow keys move between available actions and Escape closes the menu.
+
+**Clear canvas** asks for confirmation, then removes all cards and links together. It keeps your configuration and session credentials. Undo restores the graph in one step. If the graph exceeds the undo limit, it stays intact. You can save an empty workspace, reopen it offline and use **Search records** to start exploring. Save a local file before leaving to keep changes across sessions.
+
+The preview opens in dark mode. Choose **Light theme** to switch. In search, use ↑ and ↓ to browse results and Enter to inspect a record. Escape returns to search. Changing the system motion preference preserves your graph and undo history.
 
 Right-click Henrik in **Shared device** and choose **Refresh record**, or choose **Unravel → Refresh graph** for all records on the canvas. In a configured workspace, use **Settings → Refresh graph**. Review the destinations before selecting **Refresh now**. The offline demo retrieves seven records and skips six connections without refresh mappings. Missing and failed records keep their saved values. Cancel while requests are running to discard pending updates. Undo reverses all changes together.
 
