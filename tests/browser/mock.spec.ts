@@ -3,12 +3,26 @@ import { test, expect } from "./fixtures";
 test("explore the four banking patterns with the network disconnected", async ({
   page,
   context,
-}) => {
+}, info) => {
+  // Retain categories only. No raw URLs, request bodies, headers or records.
+  const startup: string[] = [];
+  const offline: string[] = [];
+  let disconnected = false;
+  let sockets = 0;
+  await context.routeWebSocket("**/*", (socket) => {
+    sockets++;
+    return socket.close();
+  });
+  context.on("request", (request) => {
+    const row = request.method() + " " + request.resourceType();
+    (disconnected ? offline : startup).push(row);
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?banking");
   const search = page.getByRole("searchbox");
   await expect(search).toBeVisible();
   await context.setOffline(true);
+  disconnected = true;
   async function inspect(id: string) {
     await search.fill(id);
     await page
@@ -79,4 +93,34 @@ test("explore the four banking patterns with the network disconnected", async ({
   await expect(page.getByRole("complementary")).toContainText(
     "Nordhavn Studio & Fjord Supply",
   );
+
+  const storage = await page.evaluate(async () => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    databases: (await indexedDB.databases()).length,
+    caches: (await caches.keys()).length,
+  }));
+  const trace = {
+    startup,
+    offline,
+    sockets,
+    cookies: (await context.cookies()).length,
+    storage,
+  };
+  await info.attach("Offline network and storage audit", {
+    body: JSON.stringify(trace, null, 2),
+    contentType: "application/json",
+  });
+  expect(startup).toContain("GET document");
+  expect(
+    startup.every((row) =>
+      /^GET (document|script|stylesheet|image|font)$/.test(row),
+    ),
+  ).toBe(true);
+  expect(trace).toMatchObject({
+    offline: [],
+    sockets: 0,
+    cookies: 0,
+    storage: { local: 0, session: 0, databases: 0, caches: 0 },
+  });
 });

@@ -1,0 +1,36 @@
+{
+  "chromium": {
+    "startup": [
+      "GET document",
+      "GET script",
+      "GET script",
+      "GET stylesheet"
+    ],
+    "offline": [],
+    "sockets": 0,
+    "cookies": 0,
+    "storage": {
+      "local": 0,
+      "session": 0,
+      "databases": 0,
+      "caches": 0
+    }
+  },
+  "webkit": {
+    "startup": [
+      "GET document",
+      "GET script",
+      "GET script",
+      "GET stylesheet"
+    ],
+    "offline": [],
+    "sockets": 0,
+    "cookies": 0,
+    "storage": {
+      "local": 0,
+      "session": 0,
+      "databases": 0,
+      "caches": 0
+    }
+  }
+}

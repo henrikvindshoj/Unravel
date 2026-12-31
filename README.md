@@ -108,4 +108,4 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 - [End-to-end investigation journeys and browser reports](docs/TESTING.md#end-to-end-investigation-journeys)
 - [Contributing](CONTRIBUTING.md) and [privacy](SECURITY.md)
 
-Released under the [MIT license](LICENSE). The prototype retains its icon license notices.
+Released under the [MIT license](LICENSE). Both build outputs include project, icon and dependency notices. See the [production privacy and license review](docs/PRIVACY_REVIEW.md).

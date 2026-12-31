@@ -10,3 +10,5 @@ Use synthetic data while the project is in development. Snapshots and PNG files 
 - Keep production deployment separate from PR checks. Use read-only workflow permissions by default. Do not execute untrusted PR code with deployment credentials.
 
 Report suspected issues privately to the maintainer using GitHub private vulnerability reporting if available. Otherwise request a private contact channel without publishing reproduction details.
+
+See the [production privacy and license review](docs/PRIVACY_REVIEW.md) for audited data flows, offline traces and shipped notices.
