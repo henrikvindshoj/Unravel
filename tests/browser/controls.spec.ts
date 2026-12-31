@@ -1,3 +1,4 @@
+import preview from "../../apps/web/src/demo/preview.json" with { type: "json" };
 import { test, expect } from "./fixtures";
 
 test("floating controls remain separate at desktop breakpoints", async ({
@@ -136,4 +137,73 @@ test("changing motion preference preserves graph edits, pause and redo", async (
   await expect(paused).toBeVisible();
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(counts).toHaveText("7 entities · 6 connections");
+});
+
+test("keyboard entry, shortcut contrast and banking lines in both themes", async ({
+  page,
+  browserName,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?banking");
+  await page.getByText("Payment cycle").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "6 entities · 6 connections",
+  );
+  const graph = page.getByRole("group", { name: "Graph canvas" });
+  const menu = page.getByRole("button", { name: "Unravel workspace menu" });
+  for (const theme of ["dark", "light"]) {
+    await expect(page.getByRole("main")).toHaveAttribute("data-theme", theme);
+    await menu.press("Shift+Tab");
+    await expect(graph).toBeFocused();
+    await expect(graph).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press(
+      browserName === "webkit" && process.platform === "darwin"
+        ? "Alt+Tab"
+        : "Tab",
+    );
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(
+      page.getByRole("menuitem", { name: "Back to home" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      page.getByRole("menuitem", { name: "Search records" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const item = page.getByRole("menuitem", { name: "Open workspace" });
+    await expect(item).toBeFocused();
+    await expect(item).toHaveCSS("outline-style", "solid");
+    const colors = await item.evaluate((node) => ({
+      shortcut: getComputedStyle(node.querySelector("kbd")!).color,
+      background: getComputedStyle(node).backgroundColor,
+      outline: getComputedStyle(node).outlineColor,
+      canvas: getComputedStyle(document.querySelector("main")!).backgroundColor,
+    }));
+    expect(contrast(colors.shortcut, colors.background)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrast(colors.outline, colors.background)).toBeGreaterThanOrEqual(
+      3,
+    );
+    for (const link of Object.values(preview.relationships)) {
+      if (!("color" in link)) continue;
+      const rgb = link.color
+        .slice(1)
+        .match(/../g)!
+        .map((v) => parseInt(v, 16))
+        .join(",");
+      expect(contrast(rgb, colors.canvas), link.color).toBeGreaterThanOrEqual(
+        3,
+      );
+    }
+    await info.attach("Keyboard focus " + theme, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+    if (theme === "dark") await page.getByText("Light theme").press("Enter");
+  }
 });

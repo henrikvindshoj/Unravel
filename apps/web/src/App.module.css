@@ -18,7 +18,7 @@
   --panel: white;
   --border: #d5dce2;
   --fg: #172733;
-  --muted: #546373;
+  --muted: #4b5a69;
   --accent: #08765e;
 }
 .canvas {
@@ -616,7 +616,7 @@
   }
 }
 
-.shell :is(a, button, input):focus-visible {
+.shell :is(a, button, input, pre[tabindex]):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
   position: relative;

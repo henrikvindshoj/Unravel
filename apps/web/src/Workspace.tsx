@@ -36,6 +36,7 @@ export function Workspace({
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const startAtEnd = useRef(false);
   const menu = useRef<HTMLDivElement>(null);
   function dismiss() {
     setOpen(false);
@@ -43,7 +44,10 @@ export function Workspace({
   }
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector("button")?.focus();
+    const items = menu.current?.querySelectorAll<HTMLElement>(
+      '[role="menuitem"]:not(:disabled)',
+    );
+    if (items) items[startAtEnd.current ? items.length - 1 : 0]?.focus();
     function outside(e: PointerEvent) {
       if (!host.current?.contains(e.target as Node)) setOpen(false);
     }
@@ -126,6 +130,7 @@ export function Workspace({
           if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
           e.preventDefault();
           if (!open) {
+            startAtEnd.current = e.key === "ArrowUp" || e.key === "End";
             setOpen(true);
             return;
           }
@@ -154,7 +159,10 @@ export function Workspace({
           onMouseDown={(e) => {
             if (open) e.preventDefault();
           }}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            startAtEnd.current = false;
+            setOpen(!open);
+          }}
         >
           <svg
             width="26"

@@ -103,6 +103,7 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 - [Design system](docs/DESIGN_SYSTEM.md) and [technical design](docs/ARCHITECTURE.md)
 - [Configuration guide](docs/configuration/README.md) and [engine integration guide](docs/integration/README.md)
 - [Roadmap](docs/ROADMAP.md), [task specifications](docs/BACKLOG.md) and [milestones](https://github.com/henrikvindshoj/Unravel/milestones)
+- [Desktop accessibility and browser review](docs/ACCESSIBILITY.md)
 - [Interactive performance and timing budgets](docs/PERFORMANCE.md)
 - [End-to-end investigation journeys and browser reports](docs/TESTING.md#end-to-end-investigation-journeys)
 - [Contributing](CONTRIBUTING.md) and [privacy](SECURITY.md)

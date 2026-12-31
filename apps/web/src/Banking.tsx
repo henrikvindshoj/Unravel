@@ -389,6 +389,7 @@ function BankingGraph({
         className={css.canvas}
         ref={container}
         tabIndex={0}
+        role="group"
         aria-label="Graph canvas"
         aria-keyshortcuts="Shift+F10 /"
         onPointerDown={(e) => {
