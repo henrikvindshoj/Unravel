@@ -1,0 +1,30 @@
+version: 2
+updates:
+  # The root pnpm lockfile covers the workspace, web app and engine.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: "cron"
+      cronjob: "15 5 * * *"
+      timezone: "Europe/Copenhagen"
+    open-pull-requests-limit: 5
+    groups:
+      workspace-dependencies:
+        patterns:
+          - "*"
+    ignore:
+      # Keep Node API types aligned with the Node 24 CI runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: "cron"
+      cronjob: "15 5 * * *"
+      timezone: "Europe/Copenhagen"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
