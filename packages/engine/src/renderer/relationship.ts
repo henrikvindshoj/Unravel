@@ -2,7 +2,7 @@ import type { GraphMotion } from "./motion.js";
 import { linkIdentity } from "../core/graph.js";
 import { identity, midpoint, hitsCurve, type Route } from "./routes.js";
 import type { Relationship, RelationshipKey } from "../core/graph.js";
-import type { Point, Size } from "./viewport.js";
+import type { Point, Size, Viewport } from "./viewport.js";
 import {
   interpolateRecord,
   resolveFields,
@@ -184,10 +184,18 @@ export function hitsPath(line: Line, p: Point, zoom: number) {
 export function drawRelationships(
   ctx: CanvasRenderingContext2D,
   lines: Line[],
+  view: Viewport,
   light: boolean,
   focus?: string,
   motion?: GraphMotion,
 ) {
+  // A quadratic stays inside the bounds of its endpoints and control point.
+  // Leave room for arrowheads, the discovery halo and antialiasing.
+  const pad = 12 + 1 / view.zoom;
+  const left = -view.origin.x / view.zoom - pad;
+  const right = (view.size.width - view.origin.x) / view.zoom + pad;
+  const top = -view.origin.y / view.zoom - pad;
+  const bottom = (view.size.height - view.origin.y) / view.zoom + pad;
   const opacity = ({ from, to }: RelationshipDescription) =>
     !focus || identity(from) === focus || identity(to) === focus ? 1 : 0.22;
   ctx.save();
@@ -203,6 +211,13 @@ export function drawRelationships(
     arrow,
     description,
   } of lines) {
+    if (
+      (from.x < left && to.x < left && (!control || control.x < left)) ||
+      (from.x > right && to.x > right && (!control || control.x > right)) ||
+      (from.y < top && to.y < top && (!control || control.y < top)) ||
+      (from.y > bottom && to.y > bottom && (!control || control.y > bottom))
+    )
+      continue;
     const id = motion ? linkIdentity(description) : "";
     const strength = motion?.strength(id) ?? 0;
     ctx.globalAlpha =
@@ -232,7 +247,13 @@ export function drawRelationships(
       ctx.stroke();
       ctx.restore();
     }
-    if (arrow) {
+    if (
+      arrow &&
+      to.x >= left &&
+      to.x <= right &&
+      to.y >= top &&
+      to.y <= bottom
+    ) {
       const x = to.x - ux * arrow,
         y = to.y - uy * arrow,
         w = arrow * 0.48;
@@ -250,7 +271,15 @@ export function drawRelationships(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const { caption: c, description } of lines) {
-    if (!c.width) continue;
+    // A displaced caption can be visible even when the path is outside.
+    if (
+      !c.width ||
+      c.x + c.width / 2 < left ||
+      c.x - c.width / 2 > right ||
+      c.y + c.height / 2 < top ||
+      c.y - c.height / 2 > bottom
+    )
+      continue;
     const id = motion ? linkIdentity(description) : "";
     const strength = motion?.strength(id) ?? 0;
     ctx.globalAlpha =

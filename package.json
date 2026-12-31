@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint packages apps tests playwright.config.ts vitest.config.ts",
     "benchmark:fixtures": "node tests/performance/benchmark.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "benchmark:interactive": "pnpm --filter @unravel/web exec vite build ../../tests/performance && node tests/performance/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

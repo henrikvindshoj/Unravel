@@ -226,8 +226,15 @@ export class CardScene {
     const focus = card && identity(card.key);
     const near = focus && this.#adjacent.get(focus);
     if (motion?.lines.size)
-      drawRelationships(ctx, [...motion.lines.values()], light, focus, motion);
-    drawRelationships(ctx, this.lines, light, focus, motion);
+      drawRelationships(
+        ctx,
+        [...motion.lines.values()],
+        view,
+        light,
+        focus,
+        motion,
+      );
+    drawRelationships(ctx, this.lines, view, light, focus, motion);
     ctx.save();
     if (motion)
       for (const [id, { model, center }] of motion.cards) {
