@@ -101,11 +101,13 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 
 ## Static distribution
 
+[Simply.com deployment](docs/SIMPLY.md) promotes the tested build from TEST to production after approval.
+
 [Download and serve the tested build](docs/DISTRIBUTION.md) at a domain root or project subdirectory. Successful main builds include a static ZIP. Publishing to GitHub Pages requires a separate deployment review.
 
 ## Follow development
 
-- [v0.1.0 candidate evidence and release decision](docs/RELEASE-0.1.0.md)
+- [v0.1.0 acceptance evidence and limitations](docs/RELEASE-0.1.0.md)
 - [Requirements and user journeys](docs/PRODUCT_SPECIFICATION.md)
 - [Design system](docs/DESIGN_SYSTEM.md) and [technical design](docs/ARCHITECTURE.md)
 - [Configuration guide](docs/configuration/README.md) and [engine integration guide](docs/integration/README.md)

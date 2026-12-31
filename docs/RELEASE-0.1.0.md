@@ -1,6 +1,6 @@
 # Unravel v0.1.0 release candidate
 
-**Decision for [#54](https://github.com/henrikvindshoj/Unravel/issues/54) — hold for maintainer review.** The candidate is ready to evaluate. Merging this report does not authorize a tag, package publication or Pages deployment. Both private workspace manifests still carry the development version. See the [changelog](../CHANGELOG.md).
+**Release decision** — the maintainer approved v0.1.0 following [#54](https://github.com/henrikvindshoj/Unravel/issues/54). The release uses the tested main archive, subject to successful final checks and comparison with the candidate. See the [release record](https://github.com/henrikvindshoj/Unravel/releases/tag/v0.1.0) for the exact revision and digest. [Simply production](SIMPLY.md) requires separate approval. Neither workspace package is published to npm. See the [changelog](../CHANGELOG.md).
 
 ## Tested build
 
@@ -12,7 +12,7 @@ The reference build is [c49366b2923c7602fd26ea0f636d304afd006b7d](https://github
 
 ## Acceptance matrix
 
-Each row links a [requirement](PRODUCT_SPECIFICATION.md) to closed issues, their merged pull requests and a representative check. The [journeys](../tests/browser/journeys.spec.ts) follow a payment across two APIs, reveal a shared device, replay changes offline, reopen a snapshot, refresh and export. The [integration examples](integration/README.md) exercise the developer journey. The release decision remains open for F-3 and R-3.
+Each row links a [requirement](PRODUCT_SPECIFICATION.md) to closed issues, their merged pull requests and a representative check. The [journeys](../tests/browser/journeys.spec.ts) follow a payment across two APIs, reveal a shared device, replay changes offline, reopen a snapshot, refresh and export. The [integration examples](integration/README.md) exercise the developer journey. The following table records the candidate review before final approval.
 
 | Requirement | Issue → merged PR | Evidence |
 |---|---|---|
@@ -49,7 +49,7 @@ Each row links a [requirement](PRODUCT_SPECIFICATION.md) to closed issues, their
 - [Desktop checks and screenshots](ACCESSIBILITY.md) cover installed Safari and Edge plus automated browser engines. Physical trackpad, screen reader and independent human review remain unverified. Arbitrary keyboard card selection is deferred.
 - [Performance](PERFORMANCE.md) at 1,000 entities and 3,000 links showed a 24.8 ms p95 pan and zoom frame interval in the Chromium benchmark. At ten times that size it was 128.7 ms. Minimum zoom can limit fit and labels can overlap. These measurements do not guarantee performance on other devices.
 
-## Approval and rollback
+## Release procedure and rollback
 
 1. Review the intended main SHA, its successful Quality run and [distribution](DISTRIBUTION.md). Compare extracted files with the reference using `diff -qr reference/ candidate/`. Investigate differences and repeat affected [tests](TESTING.md). Retain the exact ZIP and checksum.
 2. Before tagging, record the maintainer, date, approve or hold decision, accepted limitations, exact SHA, run URL and archive digest on [#54](https://github.com/henrikvindshoj/Unravel/issues/54). If the SHA changes, repeat review. Only tag the approved commit. Pages requires its own environment review.
