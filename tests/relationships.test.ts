@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
+  drawRelationships,
   hitsLabel,
   hitsPath,
   measureRelationship,
@@ -111,4 +112,52 @@ it("resolves the label and ordered fields from the relationship record", () => {
     "",
     "0",
   ]);
+});
+
+it("culls hidden paths, arrows and captions independently after pan and zoom", () => {
+  const view = new Viewport(
+    { width: 400, height: 200 },
+    { x: 500, y: 100, zoom: 2 },
+  );
+  const stroke = vi.fn(),
+    fillText = vi.fn(),
+    fill = vi.fn(),
+    quadraticCurveTo = vi.fn();
+  const ctx = {
+    save: vi.fn(),
+    restore: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    setLineDash: vi.fn(),
+    roundRect: vi.fn(),
+    stroke,
+    fill,
+    fillText,
+    quadraticCurveTo,
+  } as unknown as CanvasRenderingContext2D;
+  const line = measureRelationship(
+    link,
+    box(100, 300),
+    box(900, 300),
+    { label: "Payment", directed: true },
+    measure,
+  )!;
+  const draw = (changes: Partial<typeof line>) =>
+    drawRelationships(ctx, [{ ...line, ...changes }], view, false);
+  draw({});
+  expect(stroke).not.toHaveBeenCalled();
+  expect(fill).not.toHaveBeenCalled();
+  expect(fillText).not.toHaveBeenCalled();
+  draw({ caption: { ...line.caption, y: 155 } });
+  expect(fillText).toHaveBeenCalledTimes(1);
+  expect(stroke).not.toHaveBeenCalled();
+  draw({ control: { x: 500, y: -100 } });
+  expect(quadraticCurveTo).toHaveBeenCalledTimes(1);
+  draw({ from: { x: 200, y: 100 }, to: { x: 800, y: 100 } });
+  expect(stroke).toHaveBeenCalledTimes(2);
+  expect(fill).toHaveBeenCalledTimes(1);
+  draw({ from: { x: 200, y: 100 }, to: { x: 605, y: 100 } });
+  expect(fill).toHaveBeenCalledTimes(2);
 });
