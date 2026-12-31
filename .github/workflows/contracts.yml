@@ -43,4 +43,13 @@ jobs:
         run: pnpm build
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
-      - run: pnpm test:browser
+      - run: pnpm test:browser --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Attach Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_attempt }}
+          path: playwright-report/
+          retention-days: 14
