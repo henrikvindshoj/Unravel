@@ -76,7 +76,7 @@ The [generator](../tests/performance/graph.ts) accepts `mvp` or `exploratory` an
 
 The [seed 42 baseline](fixture-baseline.json) records the source revision, Node version, hardware, platform, raw times, UTF-8 byte counts and SHA-256 fingerprints. Each size runs three warmups and five measured iterations. Timings use performance.now() and exclude hashing and file output. The tests compare the graph fingerprints and check the report structure without timing thresholds. Keep the report and table together when intentionally changing the dataset.
 
-These figures cover fixture preparation only. Browser rendering, physics, frame times and memory remain separate release benchmarks. Run `pnpm test tests/performance` for the focused regression suite.
+These figures cover fixture preparation only. See the [interactive benchmark](PERFORMANCE.md) for rendering, picking, physics, frame times and memory. Run `pnpm test tests/performance` for the focused regression suite.
 
 ## Offline recovery checks
 
