@@ -6,3 +6,4 @@ configurations
 *.md
 pnpm-lock.yaml
 **/dist
+playwright-report

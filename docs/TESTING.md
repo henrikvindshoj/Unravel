@@ -145,3 +145,20 @@ Run `pnpm test:browser tests/browser/png.spec.ts` against a production build. Co
 ## Workspace menu
 
 Run `pnpm test:browser tests/browser/workspace-menu.spec.ts` after building. Compare the [menu](images/workspace-menu-dark.png) and [clear confirmation](images/workspace-menu-light.png). Check keyboard navigation past disabled actions, cancellation, single-step undo and redo, and an empty workspace saved and reopened offline. In a configured workspace, verify that clearing keeps the session credential and that going home warns about unsaved changes.
+
+## End-to-end investigation journeys
+
+Run the two journeys against a production build in Chromium, Firefox and WebKit.
+
+```sh
+pnpm build
+PLAYWRIGHT_HTML_OPEN=never pnpm test:browser tests/browser/journeys.spec.ts --reporter=list,html
+pnpm exec playwright show-report
+```
+
+- Follow a payment from an empty workspace through two simulated APIs. Reopen the downloaded file offline in a fresh application session and verify that credentials and undo history are absent. Reconnect for a partial refresh, then undo, redo and export offline.
+- Open the banking preview, disconnect and clear the graph. Add U101 and U103, expand both together and inspect each connection to the single shared device D001. Verify undo and redo before exporting.
+
+Both tests load the application shell before disconnecting. They exercise offline investigation with synthetic data. Cold startup without a server and manual Safari and Edge checks are separate concerns.
+
+Download the `playwright-report-<attempt>` artifact from the GitHub Actions run within 14 days. Extract it and run `pnpm exec playwright show-report <extracted-directory>`. Filter by `journeys.spec.ts` and open each result to inspect the exported graph PNG.
