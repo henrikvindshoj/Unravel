@@ -354,3 +354,7 @@ Changes commit together once the requests finish. Cancellation, disposal, a conc
 Call `const { blob, width, height, scale } = await engine.exportPng(2)` on a mounted graph. The returned `image/png` blob can be previewed or downloaded locally. Dimensions are in pixels. The optional argument requests 1 or 2 pixels per world unit and defaults to 2 regardless of display density. The actual scale may be lower for large graphs.
 
 The renderer fits card bounds, curve extrema and labels on a separate canvas with a 40-unit margin at the requested density. Output stays within 8,192 pixels per side and 16 megapixels. The live camera, selection and undo timeline are unchanged. Empty graphs, invalid bounds and encoding failures reject the promise.
+
+## Clear the canvas
+
+Call `engine.graph.clearCanvas()` after confirmation. It returns false for an empty graph. A successful clear removes all entities and incident relationships in one undoable command and keeps the engine, configuration and connectors available. If undo is disabled or the command exceeds the history budget, the method throws and leaves the graph intact. Cancel pending search additions when clearing so that late results cannot repopulate the canvas.

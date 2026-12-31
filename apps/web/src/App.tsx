@@ -1,3 +1,5 @@
+import { Workspace } from "./Workspace";
+import { Confirmation } from "./Confirmation";
 import { ExportPng } from "./ExportPng";
 import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { SaveWorkspace } from "./SaveWorkspace";
@@ -61,6 +63,15 @@ export function App({ banking = false }: { banking?: boolean }) {
   }
   const [refresh, setRefresh] = useState<RefreshScope>();
   const [exporting, setExporting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  function home(confirmed = false) {
+    if (!confirmed && graph.current?.graph.dirty) {
+      setLeaving(true);
+      return;
+    }
+    graph.current?.graph.markClean();
+    window.location.assign("./");
+  }
   const [saving, setSaving] = useState(false);
   const [reviewing, review] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -202,7 +213,36 @@ export function App({ banking = false }: { banking?: boolean }) {
         <div className={css.dots} aria-hidden="true" />
       )}
       <header className={css.header}>
-        <strong>Unravel</strong>
+        {active ? (
+          <Workspace
+            label={workspace?.name ?? active.name}
+            dirty={state.dirty}
+            empty={!state.entities}
+            onStep={(action) => graph.current?.[action]()}
+            onHome={() => home()}
+            onOpen={() => review(true)}
+            onSave={() => setSaving(true)}
+            onExport={() => setExporting(true)}
+            onRefresh={() => setRefresh("graph")}
+            onLoad={() => setLoading(true)}
+            onSearch={() => {
+              showSettings(false);
+              graph.current?.ui.search();
+            }}
+            onFit={() => {
+              showSettings(false);
+              graph.current?.fitToScreen();
+            }}
+            onClear={() => {
+              graph.current!.graph.clearCanvas();
+              change("");
+              inspect(undefined);
+              bump((i) => i + 1);
+            }}
+          />
+        ) : (
+          <strong>Unravel</strong>
+        )}
         {active && (
           <Search
             key={generation}
@@ -274,7 +314,16 @@ export function App({ banking = false }: { banking?: boolean }) {
             <button onClick={() => setRefresh("graph")}>Refresh graph</button>
           </div>
           <div className={ui.actions}>
-            <a href="./">Back to home</a>
+            <a
+              href="./"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                home();
+              }}
+            >
+              Back to home
+            </a>
             <button onClick={() => review(true)}>Open workspace</button>
             <button onClick={() => setLoading(true)}>Load configuration</button>
           </div>
@@ -317,6 +366,24 @@ export function App({ banking = false }: { banking?: boolean }) {
             <a href="./vanilla.html">Plain TypeScript example</a>
           </div>
         </section>
+      )}
+      {active && !settings && !state.entities && !query && (
+        <button
+          className={css.restore}
+          onClick={() => graph.current?.ui.search()}
+        >
+          Search records to start
+        </button>
+      )}
+      {leaving && (
+        <Confirmation
+          title="Discard unsaved changes?"
+          confirm="Discard changes"
+          onCancel={() => setLeaving(false)}
+          onConfirm={() => home(true)}
+        >
+          <p>Going home will discard your changes and undo history.</p>
+        </Confirmation>
       )}
       {exporting && active && (
         <ExportPng

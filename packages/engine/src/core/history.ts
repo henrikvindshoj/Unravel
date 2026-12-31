@@ -50,13 +50,13 @@ export class CommandHistory<T> {
   }
   push(command: T, requireUndo = false) {
     if (!this.#depth) {
-      if (requireUndo) throw new Error("Refresh requires undo history.");
+      if (requireUndo) throw new Error("This action requires undo history.");
       this.#checkpoint = -1;
       return false;
     }
     const bytes = new TextEncoder().encode(JSON.stringify(command));
     if (bytes.length > this.#maxBytes) {
-      if (requireUndo) throw new Error("Refresh exceeds the undo budget.");
+      if (requireUndo) throw new Error("This action exceeds the undo budget.");
       // An undo must never jump across an edit we can't reverse.
       this.clear();
       this.#checkpoint = -1;

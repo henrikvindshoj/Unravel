@@ -256,3 +256,32 @@ it.each([{ depth: 0 }, { maxBytes: 1 }])(
     expect(graph.dirty).toBe(false);
   },
 );
+
+it("clears every typed entity and connection in one reversible edit", () => {
+  const graph = new GraphSession();
+  graph.batch(seed);
+  graph.markClean();
+  graph.select([a]);
+  const before = graph.snapshot();
+  expect(graph.clearCanvas()).toBe(true);
+  expect(graph.snapshot()).toEqual({ entities: [], relationships: [] });
+  expect(graph.selection()).toEqual([]);
+  expect(graph.dirty).toBe(true);
+  expect(graph.clearCanvas()).toBe(false);
+  expect(graph.undo()).toBe(true);
+  expect(graph.snapshot()).toEqual(before);
+  expect(graph.dirty).toBe(false);
+  expect(graph.redo()).toBe(true);
+  expect(graph.entityKeys()).toEqual([]);
+});
+it("keeps the graph intact if clear cannot be undone", () => {
+  const graph = new GraphSession({ maxBytes: 10 });
+  graph.batch(seed);
+  graph.markClean();
+  graph.select([b]);
+  const before = graph.snapshot();
+  expect(() => graph.clearCanvas()).toThrow(/undo budget/);
+  expect(graph.snapshot()).toEqual(before);
+  expect(graph.selection()).toEqual([b]);
+  expect(graph.dirty).toBe(false);
+});
