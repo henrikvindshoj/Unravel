@@ -545,7 +545,7 @@
       "label": "{{id}} · {{currency}} {{amount}}",
       "directed": true,
       "style": "solid",
-      "color": "#489f90",
+      "color": "#408f81",
       "properties": [
         {
           "field": "senderAccountId",
@@ -571,7 +571,7 @@
       "label": "Return via {{via}}",
       "directed": true,
       "style": "dashed",
-      "color": "#a68ad5"
+      "color": "#967ac5"
     },
     "Uses": {
       "label": "Uses",
@@ -597,7 +597,7 @@
       "label": "Sent",
       "directed": true,
       "style": "solid",
-      "color": "#489f90",
+      "color": "#408f81",
       "properties": [
         {
           "field": "id",
@@ -623,7 +623,7 @@
       "label": "Paid to",
       "directed": true,
       "style": "solid",
-      "color": "#489f90",
+      "color": "#408f81",
       "properties": [
         {
           "field": "id",

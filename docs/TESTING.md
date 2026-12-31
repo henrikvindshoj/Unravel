@@ -162,3 +162,7 @@ pnpm exec playwright show-report
 Both tests load the application shell before disconnecting. They exercise offline investigation with synthetic data. Cold startup without a server and manual Safari and Edge checks are separate concerns.
 
 Download the `playwright-report-<attempt>` artifact from the GitHub Actions run within 14 days. Extract it and run `pnpm exec playwright show-report <extracted-directory>`. Filter by `journeys.spec.ts` and open each result to inspect the exported graph PNG.
+
+## Desktop accessibility
+
+See the [desktop review](ACCESSIBILITY.md) for installed browser observations, automated contrast and motion checks, screenshots and known limitations.

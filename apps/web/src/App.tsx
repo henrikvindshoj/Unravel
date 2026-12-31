@@ -180,6 +180,7 @@ export function App({ banking = false }: { banking?: boolean }) {
           <div
             ref={container}
             tabIndex={0}
+            role="group"
             aria-label="Graph canvas"
             aria-keyshortcuts="Shift+F10 /"
             className={css.canvas}
