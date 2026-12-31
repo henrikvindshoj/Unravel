@@ -1,12 +1,19 @@
+import { HttpNetworkFrame } from "msw/experimental";
 import { setupServer } from "msw/node";
 import { afterEach, afterAll, expect } from "vitest";
 
 export const server = setupServer();
 const unexpected: string[] = [];
 server.listen({
-  onUnhandledRequest(request, print) {
-    unexpected.push(request.method + " " + new URL(request.url).origin);
-    print.error();
+  onUnhandledFrame({ frame }) {
+    let description = frame.protocol;
+    if (frame instanceof HttpNetworkFrame) {
+      const { request } = frame.data;
+      description = request.method + " " + new URL(request.url).origin;
+    }
+    unexpected.push(description);
+    // MSW 3 passes requests through if this callback returns normally.
+    throw new Error("Blocked unmocked request: " + description);
   },
 });
 
