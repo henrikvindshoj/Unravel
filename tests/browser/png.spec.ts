@@ -26,9 +26,12 @@ for (const theme of ["dark", "light"]) {
         ]);
         return JSON.parse(await readFile(await download.path(), "utf8"));
       }
-      async function image() {
+      async function decodePreview() {
         const preview = page.getByAltText("Full graph preview");
         await preview.evaluate(async (img: HTMLImageElement) => img.decode());
+      }
+      async function image() {
+        await decodePreview();
         const [download] = await Promise.all([
           page.waitForEvent("download"),
           page.getByText("Download PNG", { exact: true }).click(),
@@ -66,10 +69,12 @@ for (const theme of ["dark", "light"]) {
       const width = png.readUInt32BE(16),
         height = png.readUInt32BE(20);
       await menu("Export PNG");
+      await decodePreview();
       await expect(
         page.getByText(width + " × " + height + " px"),
       ).toBeVisible();
       await page.getByLabel("Resolution").selectOption("1");
+      await decodePreview();
       await expect(
         page.getByText(width / 2 + " × " + height / 2 + " px"),
       ).toBeVisible();
