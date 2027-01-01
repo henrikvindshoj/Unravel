@@ -1,3 +1,4 @@
+import { planMoves } from "./crossings.js";
 import { clearConnections, separateCaptions } from "./clearance.js";
 import { separateCards, type Bounds } from "./collision.js";
 import {
@@ -62,6 +63,9 @@ export class ForceLayout implements Layout {
     );
   #particles = new Map<string, Particle>();
   #clear: ((strength: number) => void) | undefined;
+  #plan: (() => (strength: number) => void) | undefined;
+  #move: ((strength: number) => void) | undefined;
+  #step = 0;
   #disposed = false;
   #paused = false;
   get paused() {
@@ -83,7 +87,6 @@ export class ForceLayout implements Layout {
       if (!Number.isFinite(connectionSpacing) || connectionSpacing < 0)
         throw new RangeError("Expected finite non-negative connection spacing");
       this.#simulation
-        .alphaDecay(0.068)
         .velocityDecay(0.49)
         .force(
           "charge",
@@ -194,6 +197,17 @@ export class ForceLayout implements Layout {
             );
           }
         : undefined;
+    this.#step = 0;
+    this.#move = undefined;
+    this.#plan =
+      padding !== undefined &&
+      next.size <= 40 &&
+      springs.length <= 50 &&
+      springs.length > 1
+        ? () => planMoves(this.#simulation.nodes(), springs, this.gap)
+        : undefined;
+    if (padding !== undefined)
+      this.#simulation.alphaDecay(this.#plan ? 0.049 : 0.068);
     const links = forceLink<Particle, (typeof springs)[number]>(springs)
       .distance((link) => link.distance)
       .strength(0.2);
@@ -210,6 +224,8 @@ export class ForceLayout implements Layout {
     cards: readonly (Point & { id: string; pinned: boolean })[],
     undo: boolean,
   ) {
+    this.#step = 0;
+    this.#move = undefined;
     for (const { id, x, y, pinned } of cards) {
       const p = this.#particles.get(id);
       if (!p) continue;
@@ -257,6 +273,14 @@ export class ForceLayout implements Layout {
   tick() {
     if (!this.active) return;
     this.#simulation.tick();
+    // Allow the initial expansion to spread, then ease towards three successive
+    // plans over 24 ticks each. Finish before the renderer chooses its routes.
+    const frame = this.#step++;
+    if (this.#plan && frame >= 16 && frame < 88) {
+      const phase = (frame - 16) % 24;
+      if (!phase) this.#move = this.#plan();
+      this.#move?.(Math.min(0.65, 2 / (24 - phase)));
+    }
     this.#clear?.(Math.min(1, this.#simulation.alpha() * 65));
     separateCards(this.#simulation.nodes(), this.gap, !this.active);
   }
@@ -264,6 +288,8 @@ export class ForceLayout implements Layout {
     this.#disposed = true;
     this.#simulation.stop().force("links", null).nodes([]);
     this.#particles.clear();
+    this.#plan = undefined;
+    this.#move = undefined;
     this.#clear = undefined;
   }
 }
