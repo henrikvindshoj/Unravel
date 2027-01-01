@@ -79,7 +79,7 @@ With card display enabled, `display.relationships` maps relationship types to di
 
 The renderer clips centre lines to rounded card outlines and skips segments with no exposed length. Drawing and picking share the measured geometry. Use `relationshipAt({x, y})` with canvas-local CSS pixels to retrieve the ordered keys, resolved label, direction flag and configured text fields. Resolve descriptions once per scene and reuse them as geometry changes. Cards take precedence over labels, then paths. Path tolerance is five CSS pixels at every zoom, including gaps in dashed lines.
 
-A single link between different cards stays straight. The renderer groups parallel links by unordered typed endpoints and sorts by source and typed relationship key. Record refreshes and input reordering preserve the curves. Changing the set of links between two cards can redistribute that group. Each quadratic curve meets the rounded card edges along its endpoint tangents. Self-loops use two anchors along the top edge and stack above the card. Labels sit at the curve midpoint. Picking recursively subdivides the same curve using a zoom-dependent error bound.
+By default a single link between different cards stays straight. The renderer groups parallel links by unordered typed endpoints and sorts by source and typed relationship key. Record refreshes and input reordering preserve the curves. Changing the set of links between two cards can redistribute that group. Each quadratic curve meets the rounded card edges along its endpoint tangents. Self-loops use two anchors along the top edge and stack above the card. Labels sit at the curve midpoint. Picking recursively subdivides the same curve using a zoom-dependent error bound.
 
 ### Graph change animation
 
@@ -103,7 +103,11 @@ Manual edits, graph commands and camera gestures remain available. Cards may ove
 
 With physics enabled, the scene passes measured card rectangles to the layout on each graph update. Set `display.physics.spacing` to a finite non-negative minimum gap in world units (default 24). Set `display.physics.fixed` to a predicate on entity keys to hold matching cards at their supplied coordinates or their current position when no target is supplied.
 
-A spatial grid limits pair checks to neighbouring cells. After each tick, the layout separates overlapping rectangles along their least overlapping axis, splitting the correction between movable cards. Fixed cards never move, even when two fixed positions conflict. During settling, a dense chain can temporarily overlap. On the final tick, any remaining conflicts are cleared by moving each affected card to the nearest free position along one of the four axis directions. This constraint applies to cards only. It does not reserve space for relationship labels.
+A spatial grid limits pair checks to neighbouring cells. After each tick, the layout separates overlapping rectangles along their least overlapping axis, splitting the correction between movable cards. Fixed cards never move, even when two fixed positions conflict. During settling, a dense chain can temporarily overlap. On the final tick, any remaining conflicts are cleared by moving each affected card to the nearest free position along one of the four axis directions. Card collision runs independently of connection routing.
+
+The JSON workspace enables connection routing with `display.physics.connectionSpacing`. During cooldown, springs reserve room for arrows and measured labels. A card blocking a link pushes against both endpoints. Pinned cards retain their coordinates. As movement slows, the renderer evaluates the original lanes and alternative curves against cards, captions and crossings. A remaining obstruction can trigger a shortest path search around padded card corners for up to 60 cards. At rest, captions can slide along their own paths. Drawing, picking, fit and PNG export use the resulting geometry.
+
+To bound frame costs, the extra force pass runs when the spring count times the sum of spring and card counts is at most 50,000. Route optimization uses the same calculation with individual relationships and a limit of 20,000. Larger graphs retain ordinary springs, card collision and parallel lanes.
 
 ### Group dragging and pins
 

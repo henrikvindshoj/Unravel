@@ -10,6 +10,14 @@
     "version": {
       "const": "1.0"
     },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "spacing": { "type": "number", "minimum": 0, "maximum": 200 },
+        "connectionSpacing": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
     "apis": {
       "type": "object",
       "minProperties": 1,

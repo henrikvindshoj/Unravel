@@ -1,3 +1,9 @@
+import {
+  avoidObstacles,
+  clearCaptions,
+  interpolateRoute,
+  type Projection,
+} from "./avoidance.js";
 import type { GraphMotion } from "./motion.js";
 import type { Placement } from "../core/edits.js";
 import type { Layout } from "../layout/force.js";
@@ -9,6 +15,7 @@ import {
   hitsLabel,
   hitsPath,
   labelFont,
+  spaciousFont,
   type Line,
   type RelationshipConfig,
 } from "./relationship.js";
@@ -29,6 +36,7 @@ export interface CardOptions {
   physics?: {
     seed: number;
     spacing?: number;
+    connectionSpacing?: number;
     fixed?: (key: GraphKey) => boolean;
     reducedMotion?: boolean;
     onSettling?: (active: boolean) => void;
@@ -51,12 +59,14 @@ export class CardScene {
   readonly nodes: Node[] = [];
   readonly #byKey = new Map<string, Node>();
   readonly lines: Line[] = [];
-  readonly #project: (() => Line | undefined)[] = [];
+  readonly #project: Projection[] = [];
+  #routing = false;
+  readonly #gap: number | undefined;
   readonly #positions: (() => void)[] = [];
   constructor(
     ctx: CanvasRenderingContext2D,
     source: SceneSource,
-    layout?: Layout,
+    private readonly layout?: Layout,
   ) {
     const { entities, relationships } = source.read();
     const byKey = this.#byKey;
@@ -105,20 +115,10 @@ export class CardScene {
         });
       this.nodes.push(node);
     });
-    layout?.update(
-      this.nodes.map(({ model, center, target, pinned }) => ({
-        id: identity(model.card.key),
-        bounds: { width: model.width, height: model.height },
-        fixed: pinned,
-        ...(pinned && target !== center ? { pin: center } : {}),
-        ...(source.position ? { target } : {}),
-      })),
-      relationships.map((l) => ({
-        from: identity(l.from),
-        to: identity(l.to),
-      })),
-    );
-    ctx.font = labelFont;
+    this.#gap = source.physics?.connectionSpacing;
+    const edges: { from: string; to: string; labelWidth: number }[] = [];
+    const spacious = this.#gap !== undefined;
+    ctx.font = spacious ? spaciousFont : labelFont;
     const styles = source.relationships ?? {};
     for (const [link, route] of routeRelationships(relationships)) {
       const from = byKey.get(identity(link.from)),
@@ -130,18 +130,40 @@ export class CardScene {
         ? styles[link.key.type]
         : undefined;
       const description = describeRelationship(link, config ?? {});
-      let width: number | undefined;
-      this.#project.push(() =>
-        measureRelationship(
-          description,
-          from,
-          to,
-          config ?? {},
-          (text) => (width ??= ctx.measureText(text).width),
-          route,
-        ),
-      );
+      const width = description.label
+        ? ctx.measureText(description.label).width
+        : 0;
+      edges.push({
+        from: identity(link.from),
+        to: identity(link.to),
+        labelWidth: width ? width + 12 : 0,
+      });
+      this.#project.push({
+        from,
+        to,
+        route,
+        project: (route) =>
+          measureRelationship(
+            description,
+            from,
+            to,
+            config ?? {},
+            () => width,
+            route,
+            spacious,
+          ),
+      });
     }
+    layout?.update(
+      this.nodes.map(({ model, center, target, pinned }) => ({
+        id: identity(model.card.key),
+        bounds: { width: model.width, height: model.height },
+        fixed: pinned,
+        ...(pinned && target !== center ? { pin: center } : {}),
+        ...(source.position ? { target } : {}),
+      })),
+      edges,
+    );
     this.reposition();
   }
   has(key: GraphKey) {
@@ -176,8 +198,31 @@ export class CardScene {
   }
   #routes() {
     this.lines.length = 0;
-    for (const project of this.#project) {
-      const line = project();
+    const gap = this.#gap;
+    const progress = this.layout?.routingProgress ?? 1;
+    const count = this.#project.length;
+    const optimize =
+      gap !== undefined &&
+      progress > 0 &&
+      count * (count + this.nodes.length) <= 20000;
+    if (optimize && (!this.#routing || progress === 1)) {
+      for (const edge of this.#project) {
+        delete edge.plan;
+        const line = avoidObstacles(edge, this.nodes, this.lines, gap);
+        if (line) this.lines.push(line);
+      }
+      this.#routing = true;
+      if (progress === 1) {
+        clearCaptions(this.lines, this.nodes, gap);
+        return;
+      }
+      this.lines.length = 0;
+    }
+    if (!progress) this.#routing = false;
+    for (const edge of this.#project) {
+      const line = optimize
+        ? interpolateRoute(edge, progress)
+        : edge.project(edge.route);
       if (line) this.lines.push(line);
     }
   }

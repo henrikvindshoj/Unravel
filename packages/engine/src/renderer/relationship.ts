@@ -28,6 +28,7 @@ interface CardBounds {
   model: Size;
 }
 export const labelFont = "500 12px system-ui";
+export const spaciousFont = "600 16px system-ui";
 
 // Distance from the centre along a unit ray, accounting for the rounded corner.
 function extent({ width, height }: Size, ux: number, uy: number) {
@@ -45,7 +46,7 @@ function extent({ width, height }: Size, ux: number, uy: number) {
   );
 }
 
-function boundary(card: CardBounds, toward: Point) {
+export function boundary(card: CardBounds, toward: Point) {
   const dx = toward.x - card.center.x,
     dy = toward.y - card.center.y;
   const distance = Math.hypot(dx, dy);
@@ -54,7 +55,11 @@ function boundary(card: CardBounds, toward: Point) {
   return { x: card.center.x + fraction * dx, y: card.center.y + fraction * dy };
 }
 
-function geometry(a: CardBounds, b: CardBounds, { loop, lane }: Route) {
+function geometry(
+  a: CardBounds,
+  b: CardBounds,
+  { loop, lane, skew = 0 }: Route,
+) {
   if (loop) {
     const x = a.center.x,
       y = a.center.y - a.model.height / 2;
@@ -73,8 +78,8 @@ function geometry(a: CardBounds, b: CardBounds, { loop, lane }: Route) {
   const bend = lane * 132;
   const control = lane
     ? {
-        x: middle.x - (dy / distance) * bend,
-        y: middle.y + (dx / distance) * bend,
+        x: middle.x + skew * dx - (dy / distance) * bend,
+        y: middle.y + skew * dy + (dx / distance) * bend,
       }
     : undefined;
   const from = boundary(a, control ?? b.center),
@@ -104,6 +109,7 @@ export function measureRelationship(
   config: RelationshipConfig,
   measure: (value: string) => number,
   route: Route = { loop: false, lane: 0 },
+  spacious = false,
 ) {
   const path = geometry(a, b, route);
   if (!path) return;
@@ -115,7 +121,7 @@ export function measureRelationship(
   const description =
     "record" in link ? describeRelationship(link, config) : link;
   const { label, directed } = description;
-  const arrow = directed ? Math.min(10, length * 0.4) : 0;
+  const arrow = directed ? Math.min(spacious ? 14 : 10, length * 0.4) : 0;
   const width = label ? measure(label) + 12 : 0;
   const middle = midpoint(from, to);
   if (control) {
@@ -126,7 +132,7 @@ export function measureRelationship(
     middle.x -= (ux * arrow) / 2;
     middle.y -= (uy * arrow) / 2;
   }
-  const height = 20;
+  const height = spacious ? 26 : 20;
   // Move the caption above a narrow gap so the arrow remains visible.
   if (
     !control &&
@@ -142,6 +148,8 @@ export function measureRelationship(
   }
   return {
     description,
+    spacious,
+    via: undefined as Point[] | undefined,
     from,
     to,
     control,
@@ -166,9 +174,27 @@ export function hitsLabel({ caption: c }: Line, p: Point) {
   );
 }
 export function hitsPath(line: Line, p: Point, zoom: number) {
-  const { from, ux, uy, length, arrow, control } = line;
-  const x = p.x - (control ?? from).x,
-    y = p.y - (control ?? from).y;
+  const { from, ux, uy, length, arrow, control, via } = line;
+  if (via) {
+    let a = from;
+    for (const b of [...via, line.to]) {
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      const t = Math.max(
+        0,
+        Math.min(
+          1,
+          ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1),
+        ),
+      );
+      if (Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) <= 5 / zoom)
+        return true;
+      a = b;
+    }
+  }
+  const start = via?.at(-1) ?? control ?? from;
+  const x = p.x - start.x,
+    y = p.y - start.y;
   const t = x * ux + y * uy;
   const along = Math.max(0, Math.min(length, t));
   return (
@@ -204,18 +230,21 @@ export function drawRelationships(
     from,
     to,
     control,
+    via,
     ux,
     uy,
     dashed,
+    spacious,
     color,
     arrow,
     description,
   } of lines) {
     if (
-      (from.x < left && to.x < left && (!control || control.x < left)) ||
-      (from.x > right && to.x > right && (!control || control.x > right)) ||
-      (from.y < top && to.y < top && (!control || control.y < top)) ||
-      (from.y > bottom && to.y > bottom && (!control || control.y > bottom))
+      !via &&
+      ((from.x < left && to.x < left && (!control || control.x < left)) ||
+        (from.x > right && to.x > right && (!control || control.x > right)) ||
+        (from.y < top && to.y < top && (!control || control.y < top)) ||
+        (from.y > bottom && to.y > bottom && (!control || control.y > bottom)))
     )
       continue;
     const id = motion ? linkIdentity(description) : "";
@@ -226,6 +255,10 @@ export function drawRelationships(
     ctx.setLineDash(dashed ? [6, 4] : []);
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
+    if (via) {
+      ctx.lineJoin = "round";
+      for (const p of via) ctx.lineTo(p.x, p.y);
+    }
     if (control) ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
     else ctx.lineTo(to.x - ux * arrow * 0.7, to.y - uy * arrow * 0.7);
     if (strength) {
@@ -238,7 +271,8 @@ export function drawRelationships(
       ctx.stroke();
       ctx.restore();
     }
-    ctx.lineWidth = 1.8 + 2.6 * strength;
+    ctx.lineWidth =
+      (spacious ? Math.max(2.2, 1.35 / view.zoom) : 1.8) + 2.6 * strength;
     ctx.stroke();
     if (strength) {
       ctx.save();
@@ -267,10 +301,10 @@ export function drawRelationships(
     }
   }
   ctx.setLineDash([]);
-  ctx.font = labelFont;
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const { caption: c, description } of lines) {
+  for (const { caption: c, description, spacious } of lines) {
     // A displaced caption can be visible even when the path is outside.
     if (
       !c.width ||
@@ -297,6 +331,7 @@ export function drawRelationships(
       ctx.restore();
     }
     ctx.fillStyle = light ? "#394d61" : "#c3d0dc";
+    ctx.font = spacious ? spaciousFont : labelFont;
     ctx.fillText(description.label, c.x, c.y);
   }
   ctx.restore();

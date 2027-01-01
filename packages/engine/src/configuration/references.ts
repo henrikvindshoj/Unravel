@@ -42,6 +42,7 @@ export interface Configuration {
   $schema?: string;
   name: string;
   version: "1.0";
+  layout?: { spacing?: number; connectionSpacing?: number };
   apis: Record<
     string,
     { connector?: string; baseUrl: string; authentication: Authentication }

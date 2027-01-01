@@ -264,3 +264,59 @@ test("analyst finds a shared device and inspects both connections in the offline
   }
   await exportGraph(info);
 });
+
+test("GitHub expansion settles a shared author and preserves the layout on save", async ({
+  page,
+}, info) => {
+  const { button, item, save } = workspace(page);
+  await page.route("https://api.github.com/**", (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: route.request().url().includes("/search/")
+        ? {
+            items: [
+              {
+                id: 100,
+                name: "demo",
+                full_name: "team/demo",
+                owner: { login: "team" },
+                description: "Sample repository",
+              },
+            ],
+          }
+        : Array.from({ length: 6 }, (_, i) => ({
+            id: i + 1,
+            number: i + 1,
+            title: "Change " + (i + 1),
+            user: { id: 99, login: "casey" },
+          })),
+    }),
+  );
+  await page.goto("/");
+  await button("Load configuration").click();
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles("configurations/github.json");
+  await button("Start empty workspace").click();
+  const input = page.getByRole("searchbox");
+  await input.fill("demo");
+  await input.press("Enter");
+  await page.getByRole("checkbox", { name: /team\/demo/ }).check();
+  await button("Add selected (1)").click();
+  await page.locator("canvas").click({ button: "right" });
+  await item("Issues and pull requests").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "8 entities · 12 connections",
+  );
+  await button("Close details").click();
+  const { file } = await save();
+  expect(new Set(file.entities.map((e) => e.x)).size).toBeGreaterThan(3);
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await button("Light theme").click();
+    await info.attach("GitHub layout " + theme, {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  }
+  expect((await save()).file.entities).toEqual(file.entities);
+});

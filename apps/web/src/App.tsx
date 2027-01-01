@@ -103,11 +103,17 @@ export function App({ banking = false }: { banking?: boolean }) {
           inspect(target);
         },
       },
-      navigation: {},
+      navigation: {
+        margins: () => ({ left: 32, right: 32, top: 88, bottom: 78 }),
+      },
       display: {
         cards: active.entities,
         relationships: active.relationships,
-        ...(workspace?.viewport.paused ? { physics: { seed: 42 } } : {}),
+        physics: {
+          seed: 42,
+          spacing: active.layout?.spacing ?? 88,
+          connectionSpacing: active.layout?.connectionSpacing ?? 14,
+        },
       },
     });
     instance.registerConnector(

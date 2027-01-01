@@ -112,3 +112,20 @@ The first request sends `take=20`. Each subsequent **Load more** sends the retur
 For a response containing `links.next`, use `{"type":"next","nextPath":"links.next"}`. The link supplies the entire next GET URL, including its query. Relative references resolve against the previous page URL. An absolute URL must stay on the configured HTTPS origin and beneath its base path. For example, with base `https://bank.example.test/api`, a root-relative link must include `/api/`. Protocol-relative links, embedded credentials, fragments and traversal are rejected.
 
 For both modes the continuation determines whether more rows are available, even after an empty or short page. Missing, null and empty-string continuations end the batch. Repeated continuations and malformed links reject that page without advancing. Each new batch starts with its own history. No continuation is followed automatically.
+
+## Layout spacing
+
+The web app automatically moves unpinned cards when you expand a JSON workspace. It tries to leave straight paths open, then bends connections around remaining obstacles. Pin cards to keep their positions. Pause physics to arrange the graph manually. Reduced motion skips the animated transition.
+
+The optional top-level `layout` object accepts these defaults in world units.
+
+```json
+{
+  "layout": {
+    "spacing": 88,
+    "connectionSpacing": 14
+  }
+}
+```
+
+Set `spacing` from 0 to 200 for the minimum gap between movable cards. Set `connectionSpacing` from 0 to 100 for preferred clearance around paths and labels. More space can mean smaller text when fitting the whole graph. Crossings can remain, especially with pinned cards or [large graphs](../ARCHITECTURE.md).
