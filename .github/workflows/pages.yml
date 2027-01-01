@@ -38,13 +38,13 @@ jobs:
           echo "run_id=$(jq -r .id <<< "$run")" >> "$GITHUB_OUTPUT"
           echo "attempt=$(jq -r .run_attempt <<< "$run")" >> "$GITHUB_OUTPUT"
       - name: Retrieve the exact tested files
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.quality.outputs.run_id }}
           name: unravel-static-${{ github.sha }}-${{ steps.quality.outputs.attempt }}
           path: site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -66,4 +66,4 @@ jobs:
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
       - name: Publish reviewed files
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
