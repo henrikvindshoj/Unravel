@@ -1,3 +1,4 @@
+import { planMoves } from "../packages/engine/src/layout/crossings";
 import { expect, it } from "vitest";
 import { ForceLayout } from "../packages/engine/src/layout/force";
 import { CardScene } from "../packages/engine/src/renderer/scene";
@@ -75,4 +76,53 @@ it("routes around a wall of pins and picks the resulting bends", () => {
   expect(line.via?.length).toBeGreaterThan(1);
   for (const point of line.via!)
     expect(scene.relationshipAt(point, 1)?.key.id).toBe("1");
+});
+
+it("untangles diagonal connections between two pinned and two movable cards", () => {
+  const layout = new ForceLayout(42, 40, 14);
+  const vertices = [
+    [-450, -230],
+    [-450, 230],
+    [450, 230],
+    [450, -230],
+  ].map(([x, y], i) => ({
+    id: String(i),
+    bounds: { width: 180, height: 100 },
+    fixed: i < 2,
+    pin: { x: x!, y: y! },
+  }));
+  layout.update(vertices, [
+    { from: "0", to: "2" },
+    { from: "1", to: "3" },
+  ]);
+  layout.setPaused(true);
+  for (let i = 0; i < 30; i++) layout.tick();
+  expect(layout.position("2")).toEqual(vertices[2]!.pin);
+  layout.setPaused(false);
+  for (let i = 0; i < 160; i++) layout.tick();
+  expect(layout.active).toBe(false);
+  expect(layout.position("0")).toEqual(vertices[0]!.pin);
+  expect(layout.position("1")).toEqual(vertices[1]!.pin);
+  expect(layout.position("2").y).toBeLessThan(layout.position("3").y);
+  layout.dispose();
+});
+
+it("plans on copies and leaves a clear arrangement alone", () => {
+  const a = { x: -400, y: -200, fixed: true },
+    b = { x: -400, y: 200, fixed: true };
+  const c = { x: 400, y: 200 },
+    d = { x: 400, y: -200 };
+  const cards = [a, b, c, d],
+    links = [
+      { source: a, target: c },
+      { source: b, target: d },
+    ];
+  const before = structuredClone(cards);
+  const move = planMoves(cards, links, 24);
+  expect(cards).toEqual(before);
+  move(1);
+  expect(c.y).toBeLessThan(d.y);
+  const after = structuredClone(cards);
+  planMoves(cards, links, 24)(1);
+  expect(cards).toEqual(after);
 });
