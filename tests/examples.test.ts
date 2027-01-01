@@ -206,18 +206,19 @@ it("banking-access.json keeps the two credentials separate and retries after sig
   }
 });
 
-it("runs the payment and cursor JSON printed in the configuration guide", async () => {
+it("runs the payment, cursor and layout JSON printed in the configuration guide", async () => {
   const guide = readFileSync("docs/configuration/README.md", "utf8");
   const blocks = [...guide.matchAll(/^```json\n([\s\S]*?)^```/gm)].map(
     (match) => JSON.parse(match[1]!),
   );
-  expect(blocks).toHaveLength(2);
-  const [row, pagination] = blocks;
+  expect(blocks).toHaveLength(3);
+  const [row, pagination, options] = blocks;
   expect(row).toEqual(payment);
   const search = { ...banking.search[0]!, pagination };
   const config = await loadConfiguration(
-    file({ ...banking, search: [search] }),
+    file({ ...banking, ...options, search: [search] }),
   );
+  expect(config.layout).toEqual({ spacing: 88, connectionSpacing: 14 });
   const params: string[] = [];
   server.use(
     http.get(config.apis.bank!.baseUrl + "/customers", ({ request }) => {

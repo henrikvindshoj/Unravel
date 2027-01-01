@@ -44,10 +44,11 @@ export class GraphBounds {
     this.right = Math.max(this.right, x + width / 2);
     this.bottom = Math.max(this.bottom, y + height / 2);
   }
-  link({ from, to, control, caption }: Line) {
+  link({ from, to, control, via, caption }: Line) {
     this.include(from);
     this.include(to);
     if (caption.width) this.include(caption, caption);
+    if (via) for (const p of via) this.include(p);
     if (!control) return;
     // A quadratic reaches its extrema where the derivative of either axis vanishes.
     for (const axis of ["x", "y"] as const) {

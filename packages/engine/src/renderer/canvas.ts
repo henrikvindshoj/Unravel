@@ -121,7 +121,12 @@ export class CanvasRenderer {
     this.#schedule();
   }
   get #reduceLayout() {
-    return this.#motionOverride ?? this.source?.physics?.reducedMotion;
+    return (
+      this.#motionOverride ??
+      this.source?.physics?.reducedMotion ??
+      this.navigation?.reducedMotion ??
+      this.#preference?.matches
+    );
   }
   get physicsPaused() {
     return this.#layout?.paused ?? false;
@@ -137,7 +142,11 @@ export class CanvasRenderer {
     if (!physics || this.physicsPaused) return;
     this.#effects.clear();
     this.#layout?.dispose();
-    this.#layout = new ForceLayout(physics.seed, physics.spacing);
+    this.#layout = new ForceLayout(
+      physics.seed,
+      physics.spacing,
+      physics.connectionSpacing,
+    );
     this.invalidate();
   }
   applyLayout(cards: Placement[], undo: boolean) {
@@ -215,6 +224,7 @@ export class CanvasRenderer {
       this.#layout = new ForceLayout(
         source.physics.seed,
         source.physics.spacing,
+        source.physics.connectionSpacing,
       );
     if (initial) {
       const { paused, ...camera } = initial;

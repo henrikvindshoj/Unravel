@@ -1,3 +1,4 @@
+import { clearConnections, separateCaptions } from "./clearance.js";
 import { separateCards, type Bounds } from "./collision.js";
 import {
   forceSimulation,
@@ -22,6 +23,7 @@ interface Vertex {
 interface Edge {
   from: string;
   to: string;
+  labelWidth?: number;
 }
 interface Particle extends SimulationNodeDatum, Vertex {
   x: number;
@@ -32,6 +34,7 @@ export interface Layout {
   update(vertices: Vertex[], edges: Edge[]): void;
   position(id: string): Point;
   readonly active: boolean;
+  readonly routingProgress?: number;
   tick(): void;
   dispose(): void;
 }
@@ -58,6 +61,7 @@ export class ForceLayout implements Layout {
       ),
     );
   #particles = new Map<string, Particle>();
+  #clear: ((strength: number) => void) | undefined;
   #disposed = false;
   #paused = false;
   get paused() {
@@ -71,9 +75,27 @@ export class ForceLayout implements Layout {
   constructor(
     seed: number,
     readonly gap = 24,
+    readonly connectionSpacing?: number,
   ) {
     if (!Number.isFinite(gap) || gap < 0)
       throw new RangeError("Expected finite non-negative card spacing");
+    if (connectionSpacing !== undefined) {
+      if (!Number.isFinite(connectionSpacing) || connectionSpacing < 0)
+        throw new RangeError("Expected finite non-negative connection spacing");
+      this.#simulation
+        .alphaDecay(0.068)
+        .velocityDecay(0.49)
+        .force(
+          "charge",
+          forceManyBody<Particle>().strength(-3800).distanceMin(60),
+        )
+        .force(
+          "y",
+          forceY<Particle>((p) => p.target?.y ?? 0).strength((p) =>
+            p.target ? 0.16 : 0.105,
+          ),
+        );
+    }
     let state = seed >>> 0;
     this.#random = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -97,13 +119,14 @@ export class ForceLayout implements Layout {
       const parent = parents.get(vertex.id);
       const angle = existing ? 0 : this.#random() * Math.PI * 2;
       const radius = parent ? 72 : Math.sqrt(next.size + 1) * 55;
+      const spread = this.connectionSpacing === undefined ? 1 : 2.3;
       const { target, fixed, pin } = vertex;
       const x =
         pin?.x ??
         existing?.x ??
         (target
           ? target.x * 0.88
-          : (parent?.x ?? 0) + radius * Math.cos(angle));
+          : (parent?.x ?? 0) + spread * radius * Math.cos(angle));
       const y =
         pin?.y ??
         existing?.y ??
@@ -122,12 +145,23 @@ export class ForceLayout implements Layout {
     }
     this.#particles = next;
     // Parallel links share a single spring. Loops exert no force.
-    const seen = new Set<string>();
-    const springs = [];
-    for (const { from, to } of edges) {
+    const seen = new Map<string, number>();
+    const springs: {
+      source: Particle;
+      target: Particle;
+      distance: number;
+      labelWidth: number;
+    }[] = [];
+    for (const { from, to, labelWidth = 0 } of edges) {
       const key = JSON.stringify([from, to].sort());
-      if (from === to || seen.has(key)) continue;
-      seen.add(key);
+      if (from === to) continue;
+      const previous = seen.get(key);
+      if (previous !== undefined) {
+        const spring = springs[previous]!;
+        spring.labelWidth = Math.max(spring.labelWidth, labelWidth);
+        continue;
+      }
+      seen.set(key, springs.length);
       const source = next.get(from)!,
         target = next.get(to)!;
       const a = source.target,
@@ -135,9 +169,31 @@ export class ForceLayout implements Layout {
       springs.push({
         source,
         target,
-        distance: a && b ? Math.hypot(a.x - b.x, a.y - b.y) * 0.9 : 295,
+        labelWidth,
+        distance:
+          a && b
+            ? Math.hypot(a.x - b.x, a.y - b.y) * 0.9
+            : this.connectionSpacing === undefined
+              ? 295
+              : 365 + this.connectionSpacing,
       });
     }
+    const padding = this.connectionSpacing;
+    // Bound the per-tick work on large imports. The ordinary springs and
+    // spatial card collision pass remain active for every graph.
+    this.#clear =
+      padding !== undefined &&
+      (next.size + springs.length) * springs.length <= 50000
+        ? (strength) => {
+            separateCaptions(springs, padding, strength);
+            clearConnections(
+              this.#simulation.nodes(),
+              springs,
+              padding,
+              strength,
+            );
+          }
+        : undefined;
     const links = forceLink<Particle, (typeof springs)[number]>(springs)
       .distance((link) => link.distance)
       .strength(0.2);
@@ -182,6 +238,15 @@ export class ForceLayout implements Layout {
     const { x, y } = this.#particles.get(id)!;
     return { x, y };
   }
+  // Let the springs clear obstructions first. Ease in detours over the
+  // final cooling frames, once card positions have mostly stabilised.
+  get routingProgress() {
+    if (!this.active) return 1;
+    return Math.min(
+      1,
+      Math.max(0, Math.log(0.012 / this.#simulation.alpha()) / Math.log(12)),
+    );
+  }
   get active() {
     return (
       !this.#disposed &&
@@ -192,11 +257,13 @@ export class ForceLayout implements Layout {
   tick() {
     if (!this.active) return;
     this.#simulation.tick();
+    this.#clear?.(Math.min(1, this.#simulation.alpha() * 65));
     separateCards(this.#simulation.nodes(), this.gap, !this.active);
   }
   dispose() {
     this.#disposed = true;
     this.#simulation.stop().force("links", null).nodes([]);
     this.#particles.clear();
+    this.#clear = undefined;
   }
 }

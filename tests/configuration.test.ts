@@ -103,3 +103,14 @@ it("only uses the local contract, ignoring inherited fields and schema URLs", ()
   delete data.version;
   expect(validateConfiguration(data).map((e) => e.path)).toEqual(["$.version"]);
 });
+
+it("validates optional card and connection spacing", () => {
+  const withLayout = (spacing: number, connectionSpacing: number) =>
+    validateConfiguration({
+      ...github,
+      layout: { spacing, connectionSpacing },
+    });
+  expect(withLayout(88, 14)).toEqual([]);
+  expect(withLayout(-1, 14)).not.toEqual([]);
+  expect(withLayout(88, 101)).not.toEqual([]);
+});

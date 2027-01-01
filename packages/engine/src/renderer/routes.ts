@@ -2,7 +2,7 @@ import type { GraphKey, Relationship } from "../core/graph.js";
 import type { Point } from "./viewport.js";
 
 export const identity = ({ type, id }: GraphKey) => JSON.stringify([type, id]);
-export type Route = { loop: boolean; lane: number };
+export type Route = { loop: boolean; lane: number; skew?: number };
 
 // Group both directions together. Sorting on complete keys, never record
 // values or snapshot order, keeps a refresh from swapping the lanes.
