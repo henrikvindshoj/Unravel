@@ -178,14 +178,14 @@ export function Search({
     addition.current = controller;
     setAdding(true);
     try {
-      const count = await addSearchResults(
+      await addSearchResults(
         engine,
         config,
         [...picked.values()],
         controller.signal,
       );
       if (graph.current !== engine || controller.signal.aborted) return;
-      if (count) engine.fitToScreen();
+
       reset();
     } catch {
       if (!controller.signal.aborted)

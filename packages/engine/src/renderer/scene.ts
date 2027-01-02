@@ -37,6 +37,8 @@ export interface CardOptions {
     seed: number;
     spacing?: number;
     connectionSpacing?: number;
+    /** Use compact authored positions until the host starts free exploration. */
+    useGuides?: () => boolean;
     fixed?: (key: GraphKey) => boolean;
     reducedMotion?: boolean;
     onSettling?: (active: boolean) => void;
@@ -67,14 +69,17 @@ export class CardScene {
     ctx: CanvasRenderingContext2D,
     source: SceneSource,
     private readonly layout?: Layout,
+    guided = false,
   ) {
     const { entities, relationships } = source.read();
+    const position =
+      source.physics?.useGuides && !guided ? undefined : source.position;
     const byKey = this.#byKey;
     const columns = Math.ceil(Math.sqrt(entities.length));
     entities.forEach((entity, i) => {
       const { key } = entity;
       const id = identity(key);
-      const center = source.position?.(key, i) ?? {
+      const center = position?.(key, i) ?? {
         x: ((i % columns) - (columns - 1) / 2) * 310,
         y:
           (Math.floor(i / columns) -
@@ -115,7 +120,7 @@ export class CardScene {
         });
       this.nodes.push(node);
     });
-    this.#gap = source.physics?.connectionSpacing;
+    this.#gap = guided ? undefined : source.physics?.connectionSpacing;
     const edges: { from: string; to: string; labelWidth: number }[] = [];
     const spacious = this.#gap !== undefined;
     ctx.font = spacious ? spaciousFont : labelFont;
@@ -160,7 +165,7 @@ export class CardScene {
         bounds: { width: model.width, height: model.height },
         fixed: pinned,
         ...(pinned && target !== center ? { pin: center } : {}),
-        ...(source.position ? { target } : {}),
+        ...(position ? { target } : {}),
       })),
       edges,
     );

@@ -68,11 +68,8 @@ export function Expansion({
     setBusy(true);
     setFailed(false);
     owner.current = true;
-    const before = engine.graph.entityKeys().length;
     try {
-      const changes = await session.loadMore({ restart });
-      if (owner.current && changes && engine.graph.entityKeys().length > before)
-        engine.fitToScreen();
+      await session.loadMore({ restart });
     } catch (error) {
       if (
         owner.current &&

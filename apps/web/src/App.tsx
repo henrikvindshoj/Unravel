@@ -1,3 +1,4 @@
+import { graphPhysics, fitAdditions, inspectorSpace } from "./graphLayout";
 import { Workspace } from "./Workspace";
 import { Confirmation } from "./Confirmation";
 import { ExportPng } from "./ExportPng";
@@ -82,6 +83,7 @@ export function App({ banking = false }: { banking?: boolean }) {
   const dark = theme === "dark";
   useEffect(() => {
     if (!active || !container.current) return;
+    const space = inspectorSpace(container.current, 32);
     const instance = new Unravel({
       container: container.current,
       ...(workspace ? { workspace } : {}),
@@ -104,16 +106,17 @@ export function App({ banking = false }: { banking?: boolean }) {
         },
       },
       navigation: {
-        margins: () => ({ left: 32, right: 32, top: 88, bottom: 78 }),
+        margins: () => ({
+          left: 32,
+          right: space.right(),
+          top: 88,
+          bottom: 78,
+        }),
       },
       display: {
         cards: active.entities,
         relationships: active.relationships,
-        physics: {
-          seed: 42,
-          spacing: active.layout?.spacing ?? 88,
-          connectionSpacing: active.layout?.connectionSpacing ?? 14,
-        },
+        physics: graphPhysics(active.layout),
       },
     });
     instance.registerConnector(
@@ -126,6 +129,8 @@ export function App({ banking = false }: { banking?: boolean }) {
     inspect(undefined);
     setRejected(new Set());
     graph.current = instance;
+    fitAdditions(instance);
+    const stopWatching = space.watch(instance);
     const update = () => {
       const snapshot = instance.graph.snapshot();
       sync({
@@ -158,6 +163,7 @@ export function App({ banking = false }: { banking?: boolean }) {
     void instance.initialize();
     return () => {
       window.removeEventListener("beforeunload", warn);
+      stopWatching();
       graph.current = null;
       credentials.clear();
       instance.dispose();

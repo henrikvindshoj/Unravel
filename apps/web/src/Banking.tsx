@@ -1,3 +1,4 @@
+import { graphPhysics, fitAdditions, inspectorSpace } from "./graphLayout";
 import { ExportPng } from "./ExportPng";
 import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
 import { WorkspaceReview } from "./WorkspaceReview";
@@ -154,6 +155,8 @@ function BankingGraph({
   useEffect(() => {
     const host = container.current!;
     setSettling(false);
+    const space = inspectorSpace(host, 24);
+    let guided = !restored;
     const hub = view.name === "Customer hub";
     let manual = !!restored,
       initializing = false;
@@ -168,12 +171,12 @@ function BankingGraph({
           tools.current!.getBoundingClientRect().top,
         ) +
         16;
-      const panel = host.parentElement?.querySelector("aside");
+
       return {
         top,
         bottom,
         left: 24,
-        right: panel && host.clientWidth >= 1000 ? panel.clientWidth + 40 : 24,
+        right: space.right(),
       };
     };
     const engine = new Unravel({
@@ -207,7 +210,8 @@ function BankingGraph({
         cards,
         relationships,
         physics: {
-          seed: 42,
+          ...graphPhysics(demoConfig.layout),
+          useGuides: () => guided,
           reducedMotion: motion.matches,
           onSettling: setSettling,
           fixed: (key) => hub && key.id === "U101",
@@ -228,6 +232,7 @@ function BankingGraph({
       updatePins();
     });
     graph.current = engine;
+    const stopWatching = space.watch(engine);
     const sync = () => {
       setDirty(engine.graph.dirty);
       const snapshot = engine.graph.snapshot();
@@ -241,7 +246,8 @@ function BankingGraph({
       configuration.apis.demo.connector,
       connector(recoveryExample()),
     );
-    if (!restored)
+    if (restored) fitAdditions(engine);
+    else
       void prepareAdditions(engine, demoConfig, view.entities).then(
         (entities) => {
           if (graph.current !== engine) return;
@@ -271,6 +277,9 @@ function BankingGraph({
           engine.graph.batch(first);
           engine.graph.batch(rest);
           engine.graph.markClean();
+          fitAdditions(engine, () => {
+            guided = false;
+          });
           sync();
         },
       );
@@ -305,6 +314,7 @@ function BankingGraph({
     const observer = new ResizeObserver(resize);
     observer.observe(host);
     return () => {
+      stopWatching();
       observer.disconnect();
       engine.dispose();
       graph.current = null;
@@ -510,8 +520,10 @@ function BankingGraph({
             onClick={() => {
               const engine = graph.current;
               if (!engine) return;
-              if (engine.physicsPaused) engine.resumePhysics();
-              else engine.pausePhysics();
+              if (engine.physicsPaused) {
+                engine.resumePhysics();
+                engine.fitToScreen();
+              } else engine.pausePhysics();
               setPaused(engine.physicsPaused);
             }}
           >

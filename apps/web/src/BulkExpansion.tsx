@@ -37,7 +37,6 @@ export function BulkExpansion({
     const request = new AbortController();
     controller.current = request;
     setPending(targets);
-    const before = engine.graph.entityKeys().length;
     try {
       const result = await engine.expandMany(
         config,
@@ -47,8 +46,6 @@ export function BulkExpansion({
       );
       if (request.signal.aborted) return;
       setErrors(new Map(result.failures.map((f) => [f.parent.id, f.message])));
-      if (result.changes && engine.graph.entityKeys().length > before)
-        engine.fitToScreen();
     } catch {
       if (!request.signal.aborted)
         setErrors(
