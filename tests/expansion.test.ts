@@ -114,3 +114,39 @@ it("reveals a connection to a visible payment without following it or fetching a
   expect(discoveries).toHaveBeenCalledTimes(1);
   expect(calls).toHaveBeenCalledTimes(1);
 });
+
+it("previews multiple pages without advancing the action and commits a subset atomically", async () => {
+  const { engine, payments } = setup();
+  const before = engine.graph.snapshot();
+  const preview = payments.preview();
+  expect((await preview.more()).choices).toHaveLength(10);
+  const { choices } = await preview.more();
+  expect(choices).toHaveLength(17);
+  expect(engine.graph.snapshot()).toEqual(before);
+  await expect(preview.add([])).rejects.toThrow();
+  await preview.add([0, 16]);
+  expect(engine.graph.snapshot().relationships).toHaveLength(2);
+  expect(payments.progress).toBeUndefined();
+  engine.undo();
+  expect(engine.graph.snapshot()).toEqual(before);
+  engine.redo();
+  const next = payments.preview();
+  expect((await next.more()).choices).toHaveLength(10);
+  next.cancel();
+  expect(payments.pending).toBe(false);
+  await expect(next.add([0])).rejects.toThrow();
+  expect(engine.graph.snapshot().relationships).toHaveLength(2);
+});
+it("splits a multi-link response and loads only the selected endpoints", async () => {
+  const { engine } = setup();
+  const picker = engine.expansion(config, parent, "connections").preview();
+  const { choices } = await picker.more();
+  expect(choices).toHaveLength(2);
+  const i = choices.findIndex((c) => c.relationships[0]?.key.type === "Uses");
+  await picker.add([i]);
+  expect(engine.graph.getEntity({ type: "device", id: "D001" })).toBeDefined();
+  expect(
+    engine.graph.getEntity({ type: "address", id: "L001" }),
+  ).toBeUndefined();
+  expect(engine.graph.snapshot().relationships).toHaveLength(1);
+});

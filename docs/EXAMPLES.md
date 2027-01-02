@@ -24,9 +24,9 @@ Choose **Open banking preview**. Start in **Shared device** with 7 entities and 
 | Action | Expected result |
 |---|---|
 | Right-click Henrik Larsen (U101) and choose **Outgoing payments**. | The first ten payments bring the graph to 17 entities and 16 connections. |
-| Search for `P401`, click its result name and choose **Receiving customer**. | The receiver U102 joins the graph. The count is 18 entities and 17 connections. |
+| Search for `P401`, click its result name and choose **Receiving customer**, then **Add all**. | The receiver U102 joins the graph. The count is 18 entities and 17 connections. |
 | Search for `U101` and click its name. | The inspector remembers **10 of 17** outgoing payments for this customer. |
-| Choose **Load more · Outgoing payments**. | The last seven payments bring the graph to 25 entities and 24 connections. |
+| Choose **Load more · Outgoing payments**, then **Add all**. | The last seven payments bring the graph to 25 entities and 24 connections. |
 | Choose **Undo**, then **Redo**. | The count returns to 18, then 25. Neither step requests more data. |
 
 Clicking a result name inspects it. Checking the box selects it for addition. The [browser test](../tests/browser/expansion.spec.ts) follows this sequence.
@@ -81,3 +81,10 @@ The workspace app imports `@unravel/engine` from [the local package](../packages
 | No request or a 401 | Confirm the API and origin in Settings. Set the required token or key and explicitly retry. For 403, check permissions. |
 | Network error | Check HTTPS, the base path and CORS, including authorization headers. Use the final endpoint directly because redirects are rejected. |
 | Only the example tests work | The simulated servers exist only inside the test process. Use the bundled preview or configure an API you control. |
+
+
+## Choose individual connections
+
+In a card’s details, open an action under **Explore connections**. Check the connections you want, then choose **Add selected**. Use **Add all** for the loaded results, or **Select all** and uncheck exceptions. **Load more** appends the next page without losing your selection. Existing connections are marked **On canvas**.
+
+For example, open **Device and address** for U101 and select only the device. The address stays available the next time you open the list. **Cancel** or Escape closes the list without changing the graph. One undo reverses a confirmed selection. Right-click actions still add a page immediately.

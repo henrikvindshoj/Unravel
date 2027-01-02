@@ -36,16 +36,25 @@ test("explore the four banking patterns with the network disconnected", async ({
       .getByRole("complementary")
       .getByRole("button", { name: new RegExp("^" + label) });
     await button.click();
-    if (label === "Outgoing payments") {
-      const more = page.getByRole("button", {
-        name: /^Load more · Outgoing payments/,
-      });
+    const add = page.getByRole("button", { name: /^Add all/ });
+    if (label === "Receiving company") {
+      const group = page.getByRole("group", { name: label });
       await expect(
-        more.or(button.and(page.locator(":disabled"))),
-      ).toBeVisible();
-      if (await more.isVisible()) await more.click();
+        group.getByRole("checkbox", { name: /On canvas/ }),
+      ).toBeDisabled();
+      await group.getByRole("button", { name: "Close" }).click();
+      return;
     }
-    await expect(button).toBeDisabled();
+    await add.click();
+    await expect(page.getByRole("group", { name: label })).toHaveCount(0);
+    const more = page.getByRole("button", {
+      name: /^Load more · Outgoing payments/,
+    });
+    if (label === "Outgoing payments" && (await more.isVisible())) {
+      await more.click();
+      await add.click();
+    }
+    await expect(button).toHaveAttribute("aria-expanded", "false");
     if (count !== undefined) await expect(button).toContainText(String(count));
   }
   const button = (name: string) =>

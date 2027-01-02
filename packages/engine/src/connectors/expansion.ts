@@ -1,10 +1,10 @@
 import { normalizeResults } from "../configuration/mapping.js";
 import type { Configuration } from "../configuration/references.js";
-import { identity, type GraphKey } from "../core/graph.js";
+import { identity, linkIdentity, type GraphKey } from "../core/graph.js";
 import type { GraphSession } from "../core/session.js";
 import type { Unravel } from "../index.js";
 import { RequestFailure } from "./recovery.js";
-import { commitResults, prepareResults } from "./search.js";
+import { commitResults, prepareResults, type SearchResult } from "./search.js";
 
 export interface Progress {
   loaded: number;
@@ -29,6 +29,7 @@ function createExpansion(
   let progress: Progress | undefined;
   let batch: ReturnType<Unravel["createResultBatch"]> | undefined;
   let rewind: (() => void) | undefined;
+  let cancelPreview: (() => void) | undefined;
   let attempt: AbortController | undefined;
   const checkpoint = () => {
     const restore = batch!.checkpoint(),
@@ -61,7 +62,94 @@ function createExpansion(
       return !!attempt;
     },
     cancel() {
-      attempt?.abort();
+      if (cancelPreview) cancelPreview();
+      else attempt?.abort();
+    },
+    preview() {
+      const transaction = begin(progress?.hasMore === false);
+      const { signal, rollback } = transaction;
+      cancelPreview = rollback;
+      signal.addEventListener(
+        "abort",
+        () => {
+          cancelPreview = undefined;
+        },
+        { once: true },
+      );
+      const options = new Map<string, SearchResult>();
+      let busy = false;
+      return {
+        signal,
+        cancel: rollback,
+        async more() {
+          signal.throwIfAborted();
+          if (busy) throw new Error("Preview busy.");
+          busy = true;
+          try {
+            const page = await transaction.read();
+            const result = normalizeResults(
+              config,
+              action.map,
+              page.rows,
+              parent,
+            );
+            // Split multi-link rows while keeping both endpoints of each choice.
+            const entities = new Map(
+              result.entities.map((e) => [identity(e.key), e]),
+            );
+            const linked = new Set<string>();
+            for (const link of result.relationships) {
+              const keys = new Set([identity(link.from), identity(link.to)]);
+              for (const key of keys) linked.add(key);
+              options.set("link" + linkIdentity(link), {
+                entities: [...keys].flatMap((k) => entities.get(k) ?? []),
+                relationships: [link],
+              });
+            }
+            for (const [key, entity] of entities)
+              if (!linked.has(key))
+                options.set("entity" + key, {
+                  entities: [entity],
+                  relationships: [],
+                });
+            return { choices: [...options.values()], hasMore: page.hasMore };
+          } finally {
+            busy = false;
+          }
+        },
+        async add(indices: readonly number[]) {
+          signal.throwIfAborted();
+          if (busy) throw new Error("Preview busy.");
+          const choices = [...options.values()];
+          const selected = [...new Set(indices)].map((i) => {
+            if (!Number.isInteger(i) || !choices[i])
+              throw new RangeError("Invalid choice.");
+            return choices[i];
+          });
+          if (!selected.length) throw new Error("Choose a connection.");
+          busy = true;
+          try {
+            const result = await prepareResults(
+              engine,
+              config,
+              selected,
+              signal,
+            );
+            signal.throwIfAborted();
+            const changes = commitResults(engine, [result]);
+            // Partial additions must leave skipped records reachable on reopen.
+            if (selected.length === choices.length)
+              record(graph, history, [transaction.finish()], changes);
+            else rollback();
+            return changes;
+          } catch (error) {
+            rollback();
+            throw error;
+          } finally {
+            busy = false;
+          }
+        },
+      };
     },
     async loadMore({ restart = false } = {}) {
       const page = await stage(restart);
@@ -77,7 +165,7 @@ function createExpansion(
     },
   };
   return { session, stage };
-  async function stage(restart: boolean, group?: AbortSignal) {
+  function begin(restart: boolean, group?: AbortSignal) {
     lifetime.throwIfAborted();
     if (attempt || (!restart && progress?.hasMore === false))
       throw new Error("Expansion unavailable.");
@@ -110,9 +198,35 @@ function createExpansion(
     const rollback = () => {
       if (attempt === controller) undo();
     };
+    let next: Progress | undefined;
+    return {
+      signal,
+      rollback,
+      async read() {
+        const page = await batch!.loadMore(signal);
+        signal.throwIfAborted();
+        next = {
+          loaded: page.loaded,
+          total: page.total,
+          hasMore: page.hasMore,
+        };
+        return page;
+      },
+      finish(): Replay {
+        attempt = undefined;
+        if (cancelPreview) {
+          cancelPreview = undefined;
+          controller.abort();
+        }
+        progress = next;
+        return { undo, redo: checkpoint() };
+      },
+    };
+  }
+  async function stage(restart: boolean, group?: AbortSignal) {
+    const { signal, rollback, read, finish } = begin(restart, group);
     try {
-      const page = await batch.loadMore(signal);
-      signal.throwIfAborted();
+      const page = await read();
       const mapped = normalizeResults(config, action.map, page.rows, parent);
       const result = await prepareResults(
         engine,
@@ -122,20 +236,7 @@ function createExpansion(
         !!group,
       );
       signal.throwIfAborted();
-      return {
-        result,
-        signal,
-        rollback,
-        finish(): Replay {
-          attempt = undefined;
-          progress = {
-            loaded: page.loaded,
-            total: page.total,
-            hasMore: page.hasMore,
-          };
-          return { undo, redo: checkpoint() };
-        },
-      };
+      return { result, signal, rollback, finish };
     } catch (error) {
       rollback();
       throw error;

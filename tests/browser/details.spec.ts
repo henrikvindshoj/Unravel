@@ -23,6 +23,7 @@ test("detail policies apply to offline inspection, additions, replay and manual 
   await inspect("U101");
   await expect(panel).toContainText("Accounts2");
   await panel.getByRole("button", { name: /Show account/ }).click();
+  await page.getByRole("button", { name: /^Add all/ }).click();
   await expect(page.getByText("8 entities · 7 connections")).toBeVisible();
   await button("Undo").click();
   await inspect("A121");
