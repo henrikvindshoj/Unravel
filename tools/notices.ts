@@ -14,6 +14,7 @@ const reviewed = new Map([
     "react",
     "react-dom",
     "scheduler",
+    "three",
   ].map((name) => [name, "MIT"] as const),
   ...["d3-dispatch", "d3-force", "d3-quadtree", "d3-timer"].map(
     (name) => [name, "ISC"] as const,

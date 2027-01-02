@@ -6,7 +6,10 @@ it("reviews the installed runtime trees independently of previous build outputs"
   const engine = runtimeNotices(resolve("packages/engine"));
   const web = runtimeNotices(resolve("apps/web"));
   expect(engine.size).toBe(9);
-  expect(web.size).toBe(12);
+  expect(web.size).toBe(13);
+  expect([...web.keys()]).toContainEqual(
+    expect.stringMatching(/^three - .* \(MIT\)$/),
+  );
   for (const [name, text] of engine) expect(web.get(name)).toBe(text);
   expect([...web.keys()]).toContainEqual(
     expect.stringMatching(/^fast-uri - .* \(BSD-3-Clause\)$/),

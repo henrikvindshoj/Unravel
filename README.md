@@ -118,3 +118,14 @@ The prototype uses fictional local data and an earlier file format. Use sample d
 - [Contributing](CONTRIBUTING.md) and [privacy](SECURITY.md)
 
 Released under the [MIT license](LICENSE). Both build outputs include project, icon and dependency notices. See the [production privacy and license review](docs/PRIVACY_REVIEW.md).
+
+## Explore time
+
+In the banking preview, choose **Payment cycle**, then the clock button **Explore time**. The latest event opens as a flat overview. Drag the timeline backwards or choose **Explore history** to separate the payments into time layers. Blue rails track undated customers. The highlighted plane follows the time cursor. Use **Return to latest** or End to collapse the graph again. Reduced motion skips the transition.
+
+- Drag empty space to orbit in history, Shift-drag to pan and scroll to zoom. Drag a node to adjust its position in this view. Select one to inspect connections and jump to their dates.
+- Use the arrow keys to step between events. Play in either direction, change speed or choose **Through cursor** to hide later events. Adaptive spacing compresses long intervals using their square root. Equal spacing gives every interval the same width.
+- The view uses only loaded entities and connections, with at least two distinct dates. Configured card or detail properties containing ISO calendar dates or timestamps with a UTC offset are eligible. Automatic dates use the first matching property per record. Choose a field to narrow this down. Undated links inherit a connected event's time when available. Times are shown in UTC.
+- The time view requires WebGL 2. Close it to resume editing. Temporary positions, camera and playback changes stay in this view. Opening it makes no data requests and leaves workspace history unchanged.
+
+[Latest view in light mode](docs/images/time-latest-light.png) · [History in dark mode](docs/images/time-history-dark.png)
