@@ -145,7 +145,10 @@ export function bankingPreview() {
       receiver.key.type === "customer"
         ? cards.payment.actions.customer
         : cards.payment.actions.company;
-    const row = { payment, receiver: receiver.record };
+    const row = {
+      payment: { ...payment, receiverName: receiver.record.name },
+      receiver: receiver.record,
+    };
     if (sender.key.type === "customer" && receiver.key.type === "customer")
       rows(sender.key.id, cards.customer.actions.transfers).push(row);
     project(sender, partyActions(sender).payments, row);

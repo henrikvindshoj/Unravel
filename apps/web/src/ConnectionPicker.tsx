@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
   describeCard,
   interpolateRecord,
@@ -6,6 +6,13 @@ import {
   type SearchResult,
   type Unravel,
 } from "@unravel/engine";
+import {
+  emptyFilter,
+  indexConnections,
+  matches,
+  matchText,
+  type Comparison,
+} from "./connectionFilter";
 import css from "./App.module.css";
 
 type Session = ReturnType<Unravel["expansion"]>;
@@ -49,16 +56,43 @@ export function ConnectionPicker({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"load" | "apply">();
   const [rows, setRows] = useState<SearchResult[]>([]);
+  const [filter, setFilter] = useState(emptyFilter);
+  const { fields, records } = useMemo(
+    () => indexConnections(config, rows),
+    [config, rows],
+  );
+  const descriptions = useMemo(
+    () => rows.map((row) => describe(config, row)),
+    [rows, config],
+  );
+  const kind = fields.get(filter.field)?.kind ?? "text";
+  const filtering = !!filter.query.trim();
+  const visible = useMemo(
+    () =>
+      records.flatMap((values, i) => {
+        const description = descriptions[i]!;
+        if (
+          matches(values, filter, kind) ||
+          (!filter.field &&
+            [description.title, description.detail].some(
+              (text) => text && matchText(text, filter.query.trim()),
+            ))
+        )
+          return [i];
+        return [];
+      }),
+    [records, filter, kind, descriptions],
+  );
   const [more, setMore] = useState(false);
   const [overrides, setOverrides] = useState(new Map<number, boolean>());
   const [count, setCount] = useState("");
   const firstNew = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const row = list.current?.children[firstNew.current] as
+    const row = list.current?.children[filtering ? 0 : firstNew.current] as
       HTMLElement | undefined;
     if (row && list.current) list.current.scrollTop = row.offsetTop;
-  }, [rows, open]);
+  }, [rows, open, filter, filtering]);
   const [, refresh] = useState(0);
   useEffect(() => {
     const off = engine.on("historyChanged", () => refresh((n) => n + 1));
@@ -70,6 +104,7 @@ export function ConnectionPicker({
     };
   }, [engine, session]);
   function close() {
+    setFilter(emptyFilter);
     if (busy || error || current.current?.signal.aborted) {
       current.current?.cancel();
       current.current = null;
@@ -121,21 +156,27 @@ export function ConnectionPicker({
   useEffect(() => {
     if (open && !busy)
       trigger.current?.parentElement?.scrollIntoView({ block: "nearest" });
-  }, [open, busy, pendingRemoval]);
-  const all = selected.every(Boolean);
+  }, [open, busy, pendingRemoval, filtering, visible.length]);
+  const all = visible.length > 0 && visible.every((i) => selected[i]);
+  const shown = visible.filter((i) => !existing[i]);
+  const hiddenChanges = !open
+    ? 0
+    : additions.length +
+      removals.length -
+      visible.filter((i) => selected[i] !== existing[i]).length;
   const unchanged = !additions.length && !removals.length;
   const action = removals.length
     ? additions.length
       ? "Apply changes"
       : "Remove (" + removals.length + ")"
-    : unchanged || all
-      ? "Add all (" + available.length + ")"
+    : unchanged || (all && !filtering)
+      ? (filtering ? "Add matches (" : "Add all (") + shown.length + ")"
       : "Add selected (" + additions.length + ")";
   async function apply() {
     const preview = current.current;
     if (!preview) return;
     setError(undefined);
-    const add = unchanged ? available : additions;
+    const add = unchanged ? shown : additions;
     const needsFit = add.some((i) =>
       rows[i]!.entities.some((entity) => !engine.graph.getEntity(entity.key)),
     );
@@ -145,6 +186,7 @@ export function ConnectionPicker({
       if (current.current !== preview) return;
       setBusy(false);
       setOverrides(new Map());
+      setFilter(emptyFilter);
       setOpen(false);
       trigger.current?.focus({ preventScroll: true });
       if (needsFit) engine.fitToScreen();
@@ -184,23 +226,127 @@ export function ConnectionPicker({
         <div role="group" aria-label={label} className={css.choices}>
           {rows.length > 0 && (
             <>
+              <div className={css.connectionFilter}>
+                <select
+                  aria-label="Filter field"
+                  value={filter.field}
+                  onChange={(event) =>
+                    setFilter({ ...emptyFilter, field: event.target.value })
+                  }
+                >
+                  <option value="">All fields</option>
+                  {[...fields]
+                    .sort((a, b) => a[1].label.localeCompare(b[1].label))
+                    .map(([path, field]) => (
+                      <option key={path} value={path}>
+                        {field.label}
+                      </option>
+                    ))}
+                </select>
+                {kind !== "text" && (
+                  <select
+                    aria-label="Comparison"
+                    value={filter.comparison}
+                    onChange={(event) =>
+                      setFilter({
+                        ...filter,
+                        comparison: event.target.value as Comparison,
+                      })
+                    }
+                  >
+                    <option value="eq">
+                      {kind === "date" ? "On" : "Equal to"}
+                    </option>
+                    <option value="gt">
+                      {kind === "date" ? "After" : "Greater than"}
+                    </option>
+                    <option value="lt">
+                      {kind === "date" ? "Before" : "Less than"}
+                    </option>
+                    <option value="ge">
+                      {kind === "date" ? "On or after" : "At least"}
+                    </option>
+                    <option value="le">
+                      {kind === "date" ? "On or before" : "At most"}
+                    </option>
+                  </select>
+                )}
+                <input
+                  aria-label="Filter loaded connections"
+                  type={kind === "text" ? "search" : kind}
+                  maxLength={200}
+                  step={kind === "number" ? "any" : undefined}
+                  value={filter.query}
+                  placeholder={
+                    kind === "text" ? "Search · * or ?" : "Enter value"
+                  }
+                  onChange={(event) =>
+                    setFilter({ ...filter, query: event.target.value })
+                  }
+                />
+                {(filter.field || filter.query) && (
+                  <button
+                    aria-label="Clear filter"
+                    onClick={() => setFilter(emptyFilter)}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
               <label className={css.selectAll}>
                 <input
                   type="checkbox"
                   ref={(el) => {
-                    if (el) el.indeterminate = selected.some(Boolean) && !all;
+                    if (el)
+                      el.indeterminate =
+                        visible.some((i) => selected[i]) && !all;
                   }}
-                  disabled={busy}
+                  disabled={busy || !visible.length}
                   checked={all}
                   onChange={() =>
-                    setOverrides(new Map(rows.map((_, i) => [i, !all])))
+                    setOverrides(
+                      new Map([
+                        ...overrides,
+                        ...visible.map((i) => [i, !all] as const),
+                      ]),
+                    )
                   }
                 />
-                Select all <span>{count} loaded</span>
+                {filtering ? "Select matches" : "Select all"}{" "}
+                <span aria-live="polite">
+                  {filtering
+                    ? visible.length + " of " + rows.length
+                    : count + " loaded"}
+                </span>
               </label>
               <div ref={list} className={css.choiceList}>
-                {rows.map((row, i) => {
-                  const { title, detail } = describe(config, row);
+                {!visible.length && (
+                  <div className={css.noMatch}>
+                    No loaded connections match.
+                  </div>
+                )}
+                {visible.map((i) => {
+                  const { title, detail } = descriptions[i]!;
+                  const raw = records[i]!;
+                  const path =
+                    filter.field ||
+                    (filtering
+                      ? [...raw].find(([, values]) =>
+                          values.some((v) =>
+                            matchText(String(v), filter.query.trim()),
+                          ),
+                        )?.[0]
+                      : undefined);
+                  const value =
+                    path &&
+                    raw
+                      .get(path)
+                      ?.map((v) =>
+                        fields.get(path)?.kind === "date"
+                          ? String(v).slice(0, 10)
+                          : String(v),
+                      )
+                      .join(" · ");
                   const onCanvas = existing[i];
                   return (
                     <label key={i} className={css.choice}>
@@ -221,6 +367,15 @@ export function ConnectionPicker({
                               ? " · On canvas"
                               : " · Will remove"
                             : ""}
+                          {filtering &&
+                            path &&
+                            value &&
+                            !title?.includes(value) &&
+                            !detail?.includes(value) && (
+                              <span className={css.matchValue}>
+                                {fields.get(path)?.label} · {value}
+                              </span>
+                            )}
                         </small>
                       </span>
                     </label>
@@ -242,6 +397,12 @@ export function ConnectionPicker({
           ) : !rows.length ? (
             <div>No connections found</div>
           ) : null}
+          {filtering && hiddenChanges > 0 && (
+            <div className={css.removalNote}>
+              {hiddenChanges} pending{" "}
+              {hiddenChanges === 1 ? "change" : "changes"} outside filter
+            </div>
+          )}
           {!!removals.length && (
             <div className={css.removalNote} aria-live="polite">
               {additions.length ? "Add " + additions.length + " · " : ""}Remove{" "}
@@ -252,7 +413,7 @@ export function ConnectionPicker({
             <button onClick={close}>
               {busy || !unchanged || available.length ? "Cancel" : "Close"}
             </button>
-            {(!unchanged || !!available.length) && (
+            {(!unchanged || !!shown.length) && (
               <button disabled={busy} onClick={() => void apply()}>
                 {action}
               </button>
