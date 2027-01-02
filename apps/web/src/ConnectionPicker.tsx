@@ -136,6 +136,9 @@ export function ConnectionPicker({
     if (!preview) return;
     setError(undefined);
     const add = unchanged ? available : additions;
+    const needsFit = add.some((i) =>
+      rows[i]!.entities.some((entity) => !engine.graph.getEntity(entity.key)),
+    );
     setBusy(true);
     try {
       await preview.apply(add, removals);
@@ -144,7 +147,7 @@ export function ConnectionPicker({
       setOverrides(new Map());
       setOpen(false);
       trigger.current?.focus({ preventScroll: true });
-      if (add.length) engine.fitToScreen();
+      if (needsFit) engine.fitToScreen();
     } catch {
       if (current.current === preview) {
         setBusy(false);

@@ -43,7 +43,13 @@ for (const motion of ["reduce", "no-preference"] as const) {
       if (motion === "no-preference") {
         await expect(canvas).toHaveAttribute("data-emphasis", "yes");
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await expect(button("Replay layout")).toHaveCount(0);
+        // The same control changes its name while the graph settles.
+        // Wait for reduced motion to remove it before resetting the probe.
+        await expect(
+          page.getByRole("button", {
+            name: /^(Replay layout|Settling…|Paused)$/,
+          }),
+        ).toHaveCount(0);
       }
       async function frames() {
         await page.evaluate(async () => {
