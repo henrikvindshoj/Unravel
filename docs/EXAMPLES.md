@@ -25,8 +25,8 @@ Choose **Open banking preview**. Start in **Shared device** with 7 entities and 
 |---|---|
 | Right-click Henrik Larsen (U101) and choose **Outgoing payments**. | The first ten payments bring the graph to 17 entities and 16 connections. |
 | Search for `P401`, click its result name and choose **Receiving customer**, then **Add all**. | The receiver U102 joins the graph. The count is 18 entities and 17 connections. |
-| Search for `U101` and click its name. | The inspector remembers **10 of 17** outgoing payments for this customer. |
-| Choose **Load more · Outgoing payments**, then **Add all**. | The last seven payments bring the graph to 25 entities and 24 connections. |
+| Search for `U101` and click its name. | Open **Outgoing payments**. The first ten payments are already checked. |
+| Choose **Load more** in the list, then **Add all (7)**. | The last seven payments bring the graph to 25 entities and 24 connections. |
 | Choose **Undo**, then **Redo**. | The count returns to 18, then 25. Neither step requests more data. |
 
 Clicking a result name inspects it. Checking the box selects it for addition. The [browser test](../tests/browser/expansion.spec.ts) follows this sequence.
@@ -83,8 +83,11 @@ The workspace app imports `@unravel/engine` from [the local package](../packages
 | Only the example tests work | The simulated servers exist only inside the test process. Use the bundled preview or configure an API you control. |
 
 
-## Choose individual connections
+## Browse and manage connections
 
-In a card’s details, open an action under **Explore connections**. Check the connections you want, then choose **Add selected**. Use **Add all** for the loaded results, or **Select all** and uncheck exceptions. **Load more** appends the next page without losing your selection. Existing connections are marked **On canvas**.
+Open **Direct transfers** in the details for U101. The first ten transfers appear in the list. Choose **Load more** to see the remaining three. Loading pages and checking boxes leave the canvas unchanged. The list retains loaded pages while you inspect this card. Switching cards starts a fresh list from the first page.
 
-For example, open **Device and address** for U101 and select only the device. The address stays available the next time you open the list. **Cancel** or Escape closes the list without changing the graph. One undo reverses a confirmed selection. Right-click actions still add a page immediately.
+- Check the transfers you want and choose **Add selected**. **Add all** adds the remaining loaded connections. **Select all** toggles the loaded list, including existing connections.
+- Reopen the list and uncheck a transfer marked **On canvas**. Choose **Remove** to remove that connection. If you also checked new transfers, **Apply changes** commits both operations together.
+- The inspected card, pinned cards and cards with other connections stay on the canvas. Unpinned endpoints left without connections are removed. These changes affect only the workspace.
+- **Cancel** or Escape discards pending selections. **Undo** reverses the last confirmed change. Right-click expansion adds a page immediately and tracks its own position.

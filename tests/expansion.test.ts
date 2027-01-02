@@ -150,3 +150,47 @@ it("splits a multi-link response and loads only the selected endpoints", async (
   ).toBeUndefined();
   expect(engine.graph.snapshot().relationships).toHaveLength(1);
 });
+
+it("retains shared endpoints and applies mixed changes in one undo", async () => {
+  const { engine, payments } = setup();
+  await payments.loadMore();
+  const preview = payments.preview();
+  const first = await preview.more();
+  expect(first.choices).toHaveLength(10);
+  await preview.more();
+  await engine
+    .expansion(config, { type: "payment", id: "P401" }, "customer")
+    .loadMore();
+  const before = engine.graph.snapshot();
+  await preview.apply([14], [0, 1]);
+  expect(engine.graph.getEntity({ type: "payment", id: "P401" })).toBeDefined();
+  expect(
+    engine.graph.getEntity(first.choices[1]!.entities[0]!.key),
+  ).toBeUndefined();
+  expect(payments.progress?.loaded).toBe(10);
+  engine.undo();
+  expect(engine.graph.snapshot()).toEqual(before);
+  engine.redo();
+  expect(engine.graph.snapshot().relationships).toHaveLength(10);
+});
+
+it("keeps a shared device until its last link is removed", async () => {
+  const { engine } = setup();
+  const other = { type: "customer", id: "U103" };
+  const first = engine.expansion(config, parent, "connections").preview();
+  const second = engine.expansion(config, other, "connections").preview();
+  const device = { type: "device", id: "D001" };
+  for (const picker of [first, second]) {
+    const page = await picker.more();
+    expect(page.choices[0]!.entities[0]!.key).toEqual(device);
+    await picker.apply([0], []);
+  }
+  await first.apply([], [0]);
+  expect(engine.graph.getEntity(device)).toBeDefined();
+  expect(engine.graph.snapshot().relationships).toHaveLength(1);
+  await second.apply([], [0]);
+  expect(engine.graph.getEntity(device)).toBeUndefined();
+  expect(engine.graph.getEntity(other)).toBeDefined();
+  engine.undo();
+  expect(engine.graph.getEntity(device)).toBeDefined();
+});

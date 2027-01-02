@@ -4,7 +4,12 @@ import { identity, linkIdentity, type GraphKey } from "../core/graph.js";
 import type { GraphSession } from "../core/session.js";
 import type { Unravel } from "../index.js";
 import { RequestFailure } from "./recovery.js";
-import { commitResults, prepareResults, type SearchResult } from "./search.js";
+import {
+  additionEdits,
+  commitResults,
+  prepareResults,
+  type SearchResult,
+} from "./search.js";
 
 export interface Progress {
   loaded: number;
@@ -29,7 +34,7 @@ function createExpansion(
   let progress: Progress | undefined;
   let batch: ReturnType<Unravel["createResultBatch"]> | undefined;
   let rewind: (() => void) | undefined;
-  let cancelPreview: (() => void) | undefined;
+
   let attempt: AbortController | undefined;
   const checkpoint = () => {
     const restore = batch!.checkpoint(),
@@ -62,31 +67,26 @@ function createExpansion(
       return !!attempt;
     },
     cancel() {
-      if (cancelPreview) cancelPreview();
-      else attempt?.abort();
+      attempt?.abort();
     },
     preview() {
-      const transaction = begin(progress?.hasMore === false);
-      const { signal, rollback } = transaction;
-      cancelPreview = rollback;
-      signal.addEventListener(
-        "abort",
-        () => {
-          cancelPreview = undefined;
-        },
-        { once: true },
-      );
+      // Browsing always starts at the beginning, independent of right-click
+      // expansion and its undoable continuation.
+      const pages = createBatch();
+      const controller = new AbortController();
+      const signal = AbortSignal.any([controller.signal, lifetime]);
       const options = new Map<string, SearchResult>();
       let busy = false;
       return {
         signal,
-        cancel: rollback,
+        cancel: () => controller.abort(),
         async more() {
           signal.throwIfAborted();
           if (busy) throw new Error("Preview busy.");
           busy = true;
           try {
-            const page = await transaction.read();
+            const page = await pages.loadMore(signal);
+            signal.throwIfAborted();
             const result = normalizeResults(
               config,
               action.map,
@@ -112,44 +112,78 @@ function createExpansion(
                   entities: [entity],
                   relationships: [],
                 });
-            return { choices: [...options.values()], hasMore: page.hasMore };
+            return {
+              choices: [...options.values()],
+              hasMore: page.hasMore,
+              loaded: page.loaded,
+              total: page.total,
+            };
           } finally {
             busy = false;
           }
         },
+        apply,
         async add(indices: readonly number[]) {
-          signal.throwIfAborted();
-          if (busy) throw new Error("Preview busy.");
-          const choices = [...options.values()];
-          const selected = [...new Set(indices)].map((i) => {
+          const changes = await apply(indices, []);
+          controller.abort();
+          return changes;
+        },
+      };
+      async function apply(add: readonly number[], remove: readonly number[]) {
+        signal.throwIfAborted();
+        if (busy) throw new Error("Preview busy.");
+        const choices = [...options.values()];
+        const pick = (indices: readonly number[]) =>
+          [...new Set(indices)].map((i) => {
             if (!Number.isInteger(i) || !choices[i])
               throw new RangeError("Invalid choice.");
             return choices[i];
           });
-          if (!selected.length) throw new Error("Choose a connection.");
-          busy = true;
-          try {
-            const result = await prepareResults(
-              engine,
-              config,
-              selected,
-              signal,
-            );
-            signal.throwIfAborted();
-            const changes = commitResults(engine, [result]);
-            // Partial additions must leave skipped records reachable on reopen.
-            if (selected.length === choices.length)
-              record(graph, history, [transaction.finish()], changes);
-            else rollback();
-            return changes;
-          } catch (error) {
-            rollback();
-            throw error;
-          } finally {
-            busy = false;
+        const selected = pick(add),
+          discard = pick(remove);
+        if (!selected.length && !discard.length)
+          throw new Error("Choose a connection.");
+        const adding = new Set(add);
+        if (remove.some((i) => adding.has(i)))
+          throw new Error("Conflicting choices.");
+        busy = true;
+        try {
+          const result = await prepareResults(engine, config, selected, signal);
+          signal.throwIfAborted();
+          const edits = additionEdits(engine, [result]);
+          if (discard.length) {
+            const removed = new Set<string>();
+            const candidates = new Map<string, GraphKey>();
+            for (const row of discard) {
+              const link = row.relationships[0];
+              if (link) {
+                if (!graph.getRelationship(link)) continue;
+                removed.add(linkIdentity(link));
+                edits.push({ operation: "removeRelationship", key: link });
+              }
+              for (const { key } of row.entities)
+                candidates.set(identity(key), key);
+            }
+            // Preserve the inspected record, pins and any endpoint still
+            // needed by a surviving link or by this same batch of additions.
+            candidates.delete(identity(parent));
+            for (const { key } of result.entities)
+              candidates.delete(identity(key));
+            for (const link of graph.snapshot().relationships) {
+              if (removed.has(linkIdentity(link))) continue;
+              candidates.delete(identity(link.from));
+              candidates.delete(identity(link.to));
+            }
+            for (const key of candidates.values())
+              if (!graph.placement(key)?.pinned && graph.getEntity(key))
+                edits.push({ operation: "removeEntity", key });
           }
-        },
-      };
+          if (edits.length) graph.batch(edits);
+          return edits.length;
+        } finally {
+          busy = false;
+        }
+      }
     },
     async loadMore({ restart = false } = {}) {
       const page = await stage(restart);
@@ -165,12 +199,9 @@ function createExpansion(
     },
   };
   return { session, stage };
-  function begin(restart: boolean, group?: AbortSignal) {
-    lifetime.throwIfAborted();
-    if (attempt || (!restart && progress?.hasMore === false))
-      throw new Error("Expansion unavailable.");
+  function createBatch() {
     const source = graph.getEntity(parent)!;
-    batch ??= engine.createResultBatch(
+    return engine.createResultBatch(
       config.apis[action.api]!.connector ?? "rest",
       { ...action, variables: source.record },
       {
@@ -185,6 +216,12 @@ function createExpansion(
         },
       },
     );
+  }
+  function begin(restart: boolean, group?: AbortSignal) {
+    lifetime.throwIfAborted();
+    if (attempt || (!restart && progress?.hasMore === false))
+      throw new Error("Expansion unavailable.");
+    batch ??= createBatch();
     const controller = new AbortController();
     attempt = controller;
     const signal = AbortSignal.any([
@@ -214,10 +251,7 @@ function createExpansion(
       },
       finish(): Replay {
         attempt = undefined;
-        if (cancelPreview) {
-          cancelPreview = undefined;
-          controller.abort();
-        }
+
         progress = next;
         return { undo, redo: checkpoint() };
       },

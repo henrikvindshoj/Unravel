@@ -47,10 +47,18 @@ export function ConnectionPicker({
   const current = useRef<Preview | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"load" | "apply">();
   const [rows, setRows] = useState<SearchResult[]>([]);
   const [more, setMore] = useState(false);
-  const [checked, setChecked] = useState(new Set<number>());
+  const [overrides, setOverrides] = useState(new Map<number, boolean>());
+  const [count, setCount] = useState("");
+  const firstNew = useRef(0);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = list.current?.children[firstNew.current] as
+      HTMLElement | undefined;
+    if (row && list.current) list.current.scrollTop = row.offsetTop;
+  }, [rows, open]);
   const [, refresh] = useState(0);
   useEffect(() => {
     const off = engine.on("historyChanged", () => refresh((n) => n + 1));
@@ -61,71 +69,89 @@ export function ConnectionPicker({
       preview?.cancel();
     };
   }, [engine, session]);
-  useEffect(() => {
-    if (open && !busy)
-      trigger.current?.parentElement?.scrollIntoView({ block: "nearest" });
-  }, [open, busy]);
   function close() {
-    const preview = current.current;
-    current.current = null;
-    preview?.cancel();
+    if (busy || error || current.current?.signal.aborted) {
+      current.current?.cancel();
+      current.current = null;
+      setRows([]);
+      setCount("");
+      setMore(false);
+    }
     setOpen(false);
-    setRows([]);
-    setChecked(new Set());
-    setError(false);
+    setOverrides(new Map());
+    setError(undefined);
     setBusy(false);
-    setMore(false);
     trigger.current?.focus({ preventScroll: true });
   }
   async function load() {
     trigger.current?.focus({ preventScroll: true });
     setOpen(true);
     setBusy(true);
-    setError(false);
+    setError(undefined);
     let preview = current.current;
     try {
       if (!preview) current.current = preview = session.preview();
       const page = await preview.more();
       if (current.current !== preview) return;
+      firstNew.current = rows.length;
       setRows(page.choices);
+      setCount(
+        page.total !== undefined && page.loaded === page.choices.length
+          ? page.loaded + " of " + page.total
+          : String(page.choices.length),
+      );
       setMore(page.hasMore);
     } catch {
-      if (current.current === preview) setError(true);
+      if (current.current === preview) setError("load");
     } finally {
       if (current.current === preview) setBusy(false);
     }
   }
-  async function add(indices: number[]) {
+  const existing = (open ? rows : []).map((row) => {
+    const link = row.relationships[0];
+    return !!(link
+      ? engine.graph.getRelationship(link)
+      : engine.graph.getEntity(row.entities[0]!.key));
+  });
+  const selected = existing.map((on, i) => overrides.get(i) ?? on);
+  const available = existing.flatMap((on, i) => (on ? [] : [i]));
+  const additions = available.filter((i) => selected[i]);
+  const removals = existing.flatMap((on, i) => (on && !selected[i] ? [i] : []));
+  const pendingRemoval = removals.length > 0;
+  useEffect(() => {
+    if (open && !busy)
+      trigger.current?.parentElement?.scrollIntoView({ block: "nearest" });
+  }, [open, busy, pendingRemoval]);
+  const all = selected.every(Boolean);
+  const unchanged = !additions.length && !removals.length;
+  const action = removals.length
+    ? additions.length
+      ? "Apply changes"
+      : "Remove (" + removals.length + ")"
+    : unchanged || all
+      ? "Add all (" + available.length + ")"
+      : "Add selected (" + additions.length + ")";
+  async function apply() {
     const preview = current.current;
     if (!preview) return;
+    setError(undefined);
+    const add = unchanged ? available : additions;
     setBusy(true);
-    const before = engine.graph.entityKeys().length;
     try {
-      await preview.add(indices);
+      await preview.apply(add, removals);
       if (current.current !== preview) return;
-      close();
-      if (engine.graph.entityKeys().length > before) engine.fitToScreen();
+      setBusy(false);
+      setOverrides(new Map());
+      setOpen(false);
+      trigger.current?.focus({ preventScroll: true });
+      if (add.length) engine.fitToScreen();
     } catch {
       if (current.current === preview) {
-        close();
-        setOpen(true);
-        setError(true);
+        setBusy(false);
+        setError("apply");
       }
     }
   }
-  const progress = session.progress;
-  const available = rows.flatMap((row, i) => {
-    const link = row.relationships[0];
-    return (
-      link
-        ? engine.graph.getRelationship(link)
-        : engine.graph.getEntity(row.entities[0]!.key)
-    )
-      ? []
-      : [i];
-  });
-  const selected = available.filter((i) => checked.has(i));
-  const all = selected.length === available.length;
   return (
     <div
       className={css.picker}
@@ -141,16 +167,13 @@ export function ConnectionPicker({
         ref={trigger}
         className={css.expand}
         aria-expanded={open}
-        onClick={() => (open ? close() : void load())}
+        onClick={() =>
+          open ? close() : current.current ? setOpen(true) : void load()
+        }
       >
-        {progress?.hasMore ? "Load more · " : ""}
         {label}
         <span>
-          {progress?.hasMore && progress.total !== undefined
-            ? progress.loaded + " of " + progress.total + " "
-            : progress && !progress.hasMore
-              ? progress.loaded + " "
-              : ""}
+          {count && !open ? count + " " : ""}
           <span aria-hidden="true">{open ? "−" : "＋"}</span>
         </span>
       </button>
@@ -162,36 +185,39 @@ export function ConnectionPicker({
                 <input
                   type="checkbox"
                   ref={(el) => {
-                    if (el) el.indeterminate = selected.length > 0 && !all;
+                    if (el) el.indeterminate = selected.some(Boolean) && !all;
                   }}
-                  disabled={busy || !available.length}
-                  checked={all && available.length > 0}
-                  onChange={() => setChecked(new Set(all ? [] : available))}
+                  disabled={busy}
+                  checked={all}
+                  onChange={() =>
+                    setOverrides(new Map(rows.map((_, i) => [i, !all])))
+                  }
                 />
-                Select all <span>{available.length} available</span>
+                Select all <span>{count} loaded</span>
               </label>
-              <div className={css.choiceList}>
+              <div ref={list} className={css.choiceList}>
                 {rows.map((row, i) => {
                   const { title, detail } = describe(config, row);
-                  const existing = !available.includes(i);
+                  const onCanvas = existing[i];
                   return (
                     <label key={i} className={css.choice}>
                       <input
                         type="checkbox"
-                        disabled={busy || existing}
-                        checked={existing || checked.has(i)}
-                        onChange={() => {
-                          const next = new Set(checked);
-                          if (next.has(i)) next.delete(i);
-                          else next.add(i);
-                          setChecked(next);
-                        }}
+                        disabled={busy}
+                        checked={selected[i] ?? false}
+                        onChange={() =>
+                          setOverrides(new Map(overrides).set(i, !selected[i]))
+                        }
                       />
                       <span>
                         {title}
                         <small>
                           {detail}
-                          {existing ? " · On canvas" : ""}
+                          {onCanvas
+                            ? selected[i]
+                              ? " · On canvas"
+                              : " · Will remove"
+                            : ""}
                         </small>
                       </span>
                     </label>
@@ -202,6 +228,8 @@ export function ConnectionPicker({
           )}
           {busy ? (
             <div aria-live="polite">Working…</div>
+          ) : error === "apply" ? (
+            <div role="alert">Couldn’t apply changes. Try again.</div>
           ) : error ? (
             <button onClick={() => void load()}>
               Couldn’t load connections · Retry
@@ -211,22 +239,19 @@ export function ConnectionPicker({
           ) : !rows.length ? (
             <div>No connections found</div>
           ) : null}
+          {!!removals.length && (
+            <div className={css.removalNote} aria-live="polite">
+              {additions.length ? "Add " + additions.length + " · " : ""}Remove{" "}
+              {removals.length} from canvas
+            </div>
+          )}
           <div className={css.choiceFooter}>
             <button onClick={close}>
-              {busy || available.length ? "Cancel" : "Close"}
+              {busy || !unchanged || available.length ? "Cancel" : "Close"}
             </button>
-            {!!available.length && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  void add(
-                    all || !selected.length ? rows.map((_, i) => i) : selected,
-                  )
-                }
-              >
-                {!selected.length || all
-                  ? "Add all (" + available.length + ")"
-                  : "Add selected (" + selected.length + ")"}
+            {(!unchanged || !!available.length) && (
+              <button disabled={busy} onClick={() => void apply()}>
+                {action}
               </button>
             )}
           </div>

@@ -41,17 +41,17 @@ test("explore the four banking patterns with the network disconnected", async ({
       const group = page.getByRole("group", { name: label });
       await expect(
         group.getByRole("checkbox", { name: /On canvas/ }),
-      ).toBeDisabled();
+      ).toBeChecked();
       await group.getByRole("button", { name: "Close" }).click();
       return;
     }
     await add.click();
     await expect(page.getByRole("group", { name: label })).toHaveCount(0);
-    const more = page.getByRole("button", {
-      name: /^Load more · Outgoing payments/,
-    });
-    if (label === "Outgoing payments" && (await more.isVisible())) {
-      await more.click();
+    if (label === "Outgoing payments" && count === 17) {
+      await button.click();
+      await page
+        .getByRole("button", { name: "Load more", exact: true })
+        .click();
       await add.click();
     }
     await expect(button).toHaveAttribute("aria-expanded", "false");
@@ -64,7 +64,7 @@ test("explore the four banking patterns with the network disconnected", async ({
   await button("Undo").click();
   for (const id of ["U101", "U103"]) {
     await inspect(id);
-    await expand("Device and address", 1);
+    await expand("Device and address", 2);
   }
   await counts("5 entities · 4 connections");
   await inspect("U101");
