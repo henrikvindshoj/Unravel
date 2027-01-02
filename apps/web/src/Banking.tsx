@@ -1,3 +1,4 @@
+import { TimeExplorer } from "./TimeExplorer";
 import { graphPhysics, fitAdditions, inspectorSpace } from "./graphLayout";
 import { ExportPng } from "./ExportPng";
 import { RefreshDialog, type RefreshScope } from "./RefreshDialog";
@@ -362,7 +363,13 @@ function BankingGraph({
     )
       return;
     function shortcut(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.altKey || e.isComposing) return;
+      if (
+        document.querySelector("dialog[open]") ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.isComposing
+      )
+        return;
       if (
         e.target instanceof HTMLElement &&
         (e.target.isContentEditable ||
@@ -479,6 +486,7 @@ function BankingGraph({
           inspect={(card) => graph.current?.ui.details(card, "search")}
         />
         <div className={css.controls} role="group" aria-label="Graph controls">
+          <TimeExplorer graph={graph} config={demoConfig} theme={theme} />
           <div className={css.history} role="group" aria-label="Graph history">
             {(["undo", "redo"] as const).map((action) => {
               const undo = action === "undo";

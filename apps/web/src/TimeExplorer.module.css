@@ -1,0 +1,221 @@
+.explorer {
+  margin: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0;
+  font: 14px system-ui;
+}
+.explorer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.explorer header,
+.controls,
+.switcher,
+.view label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.explorer header,
+.explorer footer {
+  background: var(--panel);
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.explorer header strong {
+  font-size: 19px;
+}
+.explorer header button {
+  margin-left: auto;
+}
+.explorer button,
+.explorer select,
+.switcher,
+.view label,
+.view aside {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 12px;
+  color: var(--fg);
+  background: var(--panel);
+  font: 500 13px system-ui;
+  cursor: pointer;
+}
+.explorer button:hover,
+.explorer button:focus-visible {
+  border-color: var(--accent);
+}
+.explorer button:disabled {
+  opacity: 0.4;
+}
+.view {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--bg), #538bcc 12%),
+    var(--bg)
+  );
+}
+.view canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.view canvas:active {
+  cursor: grabbing;
+}
+.explorer section {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.switcher,
+.view small,
+.view label,
+.reset,
+.view aside {
+  position: absolute;
+}
+.switcher,
+.view small {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.switcher {
+  top: 12px;
+  padding: 4px 5px 4px 16px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.switcher strong,
+.controls strong {
+  color: var(--accent);
+}
+.view small,
+.view label {
+  bottom: 15px;
+  color: var(--muted);
+}
+.view label,
+.reset {
+  right: 16px;
+}
+.reset {
+  top: 16px;
+}
+.view aside {
+  top: 64px;
+  right: 16px;
+  width: 232px;
+  max-height: 58%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: 0 12px 30px #0003;
+}
+.view aside button:first-child {
+  float: right;
+}
+.explorer footer {
+  border-top: 1px solid var(--border);
+}
+.controls {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.controls time {
+  margin: 0 auto 0 15px;
+  font-variant-numeric: tabular-nums;
+}
+.controls .play {
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 50%;
+}
+.rail {
+  height: 74px;
+  position: relative;
+  margin: 12px 52px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--border) 0 1px,
+    transparent 1px 5%
+  );
+}
+.explorer .rail button,
+.rail i {
+  position: absolute;
+  transform: translateX(-50%);
+  bottom: 21px;
+  width: 8px;
+  padding: 0;
+  height: 27px;
+  background: #d1a153;
+  border: 0;
+}
+.explorer .rail button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.rail span {
+  position: absolute;
+  top: 31px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+}
+.rail input {
+  position: absolute;
+  left: -8px;
+  top: 0;
+  width: calc(100% + 16px);
+  margin: 0;
+  cursor: ew-resize;
+}
+.explorer input {
+  accent-color: var(--accent);
+}
+.rail i {
+  background: var(--accent);
+  height: 52px;
+  width: 2px;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  .view small,
+  .rail span {
+    display: none;
+  }
+  .controls time {
+    margin: 0;
+  }
+  .explorer header,
+  .explorer footer {
+    padding: 7px;
+  }
+  .rail {
+    margin: 6px 12px;
+    height: 68px;
+  }
+  .view label {
+    padding: 4px;
+  }
+  .switcher {
+    left: 8px;
+    transform: none;
+  }
+  .explorer button,
+  .explorer select {
+    padding: 6px;
+  }
+}

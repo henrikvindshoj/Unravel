@@ -344,6 +344,11 @@ export class Unravel {
     return this.#mounted.exportPng(density);
   }
 
+  /** Detached positions for secondary views without changing selection or camera. */
+  get cardPositions() {
+    return structuredClone(this.#mounted.workspaceLayout());
+  }
+
   get selectedCards() {
     return this.#mounted.selectedCards();
   }

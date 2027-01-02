@@ -1,3 +1,4 @@
+import { TimeExplorer } from "./TimeExplorer";
 import { graphPhysics, fitAdditions, inspectorSpace } from "./graphLayout";
 import { Workspace } from "./Workspace";
 import { Confirmation } from "./Confirmation";
@@ -269,6 +270,7 @@ export function App({ banking = false }: { banking?: boolean }) {
         <div className={css.controls}>
           {active && (
             <>
+              <TimeExplorer graph={graph} config={active} theme={theme} />
               <button
                 disabled={!state.canUndo}
                 onClick={() => graph.current?.undo()}

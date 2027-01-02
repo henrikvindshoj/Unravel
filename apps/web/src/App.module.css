@@ -570,7 +570,7 @@
     display: none;
   }
 }
-@media (min-width: 851px) and (max-width: 1250px) {
+@media (min-width: 851px) and (max-width: 1520px) {
   .find {
     position: relative;
     left: auto;
