@@ -150,12 +150,12 @@ export function ConnectionPicker({
           onCanvas(row) ? [] : [i],
         );
         if (add.length) {
-          const changes = await preview.apply(add, []);
+          await preview.apply(add, []);
           if (current.current !== preview) return;
           preview.cancel();
           current.current = null;
           setOpen(false);
-          if (changes) engine.fitToScreen();
+
           setBusy(false);
           return;
         }
@@ -220,9 +220,7 @@ export function ConnectionPicker({
     if (!preview) return;
     setError(undefined);
     const add = unchanged ? shown : additions;
-    const needsFit = add.some((i) =>
-      rows[i]!.entities.some((entity) => !engine.graph.getEntity(entity.key)),
-    );
+
     setBusy(true);
     try {
       await preview.apply(add, removals);
@@ -238,7 +236,6 @@ export function ConnectionPicker({
         setRows([]);
         setMore(false);
       }
-      if (needsFit) engine.fitToScreen();
     } catch {
       if (current.current === preview) {
         setBusy(false);

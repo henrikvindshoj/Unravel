@@ -38,6 +38,7 @@ export interface GraphEvents {
   };
   graphChanged: {
     restoredLayout?: Placement[];
+    replayed?: true;
     transactionId: number;
     added: ChangeKey[];
     changed: ChangeKey[];
@@ -219,6 +220,7 @@ export class GraphSession {
     const transactionId = ++this.#transaction;
     const event: GraphEvents["graphChanged"] = {
       transactionId,
+      ...(replaying ? { replayed: true } : {}),
       ...(restoredLayout ? { restoredLayout } : {}),
       added: [],
       changed: [],

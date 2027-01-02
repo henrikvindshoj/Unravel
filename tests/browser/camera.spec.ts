@@ -87,3 +87,37 @@ test("fit animates and manual zoom interrupts the transition", async ({
   );
   await expect(reset).toHaveText("100%");
 });
+
+test("fitting tracks expanded cards and reclaims the inspector width", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 950 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?banking");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.getByRole("searchbox").fill("U101");
+  await page.getByRole("button", { name: /^U101 ·/ }).click();
+  await button("Outgoing payments").click();
+  await button("Add all (10)").click();
+  await expect(page.getByRole("status")).toHaveText(
+    "17 entities · 16 connections",
+  );
+  const pixels = async () => {
+    await page.mouse.move(8, 8);
+    return page.locator("canvas").evaluate(async (node: HTMLCanvasElement) => {
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return node.toDataURL();
+    });
+  };
+  const beside = await pixels();
+  await button("Close details").click();
+  const full = await pixels();
+  expect(full === beside).toBe(false);
+  await info.attach("expanded-graph", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+  await button("Fit graph").click();
+  expect((await pixels()) === full).toBe(true);
+});

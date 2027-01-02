@@ -72,6 +72,17 @@ export class CanvasRenderer {
   }
   #scene: CardScene | undefined;
   #layout?: ForceLayout;
+  #guided = false;
+  #createLayout(physics: NonNullable<SceneSource["physics"]>) {
+    this.#guided = physics.useGuides?.() ?? false;
+    return this.#guided
+      ? new ForceLayout(physics.seed)
+      : new ForceLayout(
+          physics.seed,
+          physics.spacing,
+          physics.connectionSpacing,
+        );
+  }
   #drag: { origin: CameraPoint; before: Placement[] } | undefined;
 
   #restore: Placement[] | undefined;
@@ -142,11 +153,7 @@ export class CanvasRenderer {
     if (!physics || this.physicsPaused) return;
     this.#effects.clear();
     this.#layout?.dispose();
-    this.#layout = new ForceLayout(
-      physics.seed,
-      physics.spacing,
-      physics.connectionSpacing,
-    );
+    this.#layout = this.#createLayout(physics);
     this.invalidate();
   }
   applyLayout(cards: Placement[], undo: boolean) {
@@ -220,12 +227,7 @@ export class CanvasRenderer {
     this.#preference = this.#window.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     );
-    if (source?.physics)
-      this.#layout = new ForceLayout(
-        source.physics.seed,
-        source.physics.spacing,
-        source.physics.connectionSpacing,
-      );
+    if (source?.physics) this.#layout = this.#createLayout(source.physics);
     if (initial) {
       const { paused, ...camera } = initial;
       this.#camera = camera;
@@ -435,11 +437,32 @@ export class CanvasRenderer {
   #updateScene() {
     const canvas = this.#canvas;
     if (this.#dirty) {
+      const physics = this.source?.physics;
+      let previous: Placement[] | undefined;
+      if (physics && this.#guided !== (physics.useGuides?.() ?? false)) {
+        previous = this.#scene?.placements(this.#nodes);
+        const paused = this.physicsPaused;
+        this.#layout?.dispose();
+        this.#layout = this.#createLayout(physics);
+        this.#layout.setPaused(paused);
+      }
       this.#nodes = this.#read();
       this.#dirty = false;
       const context = canvas.getContext("2d");
       if (this.source && context) {
-        this.#scene = new CardScene(context, this.source, this.#layout);
+        this.#scene = new CardScene(
+          context,
+          this.source,
+          this.#layout,
+          this.#guided,
+        );
+        if (previous && !this.#restore) {
+          this.#layout?.place(
+            previous.map((card) => ({ ...card, id: identity(card.key) })),
+            false,
+          );
+          this.#scene.reposition();
+        }
         // Wait for the restored IDs and links before positioning the cards.
         if (this.#restore) {
           this.#scene.place(this.#restore);

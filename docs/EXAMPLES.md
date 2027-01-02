@@ -109,3 +109,9 @@ Find Peter Larsen (U183) in the banking preview. Add his **Outgoing payments** a
 - Both paths stop after one level. Shared receivers appear once with separate links. One **Undo** reverses the addition.
 
 The group includes matching links anywhere on the canvas, including outside the viewport. It excludes payments that were only previewed. Unravel matches the configured link type, direction and endpoint types, so actions with identical mappings share a group of candidates. Each expandable target type has its own control.
+
+## Layout after expansion
+
+The banking scenarios start with arranged examples. When you add a card or a connection, Unravel releases the starting positions and uses the same layout settings as a configured workspace. Unpinned cards can move while the engine reduces crossings and routes links around cards. Dense graphs and pinned cards can still limit the available paths.
+
+The camera follows the graph as it settles. On desktop it reserves room for the open inspector and uses the full width again when you close it. Opening and closing details without expanding preserves your manual view. Pan or zoom to take control while the graph moves.
