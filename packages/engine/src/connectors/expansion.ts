@@ -83,6 +83,7 @@ function createExpansion(
         async more() {
           signal.throwIfAborted();
           if (busy) throw new Error("Preview busy.");
+          const restore = pages.checkpoint();
           busy = true;
           try {
             const page = await pages.loadMore(signal);
@@ -118,6 +119,9 @@ function createExpansion(
               loaded: page.loaded,
               total: page.total,
             };
+          } catch (error) {
+            restore();
+            throw error;
           } finally {
             busy = false;
           }

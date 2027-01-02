@@ -1,5 +1,13 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
 import {
+  Fragment,
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import {
+  connectedGroups,
   describeCard,
   type CardDescription,
   type Configuration,
@@ -10,6 +18,7 @@ import {
   type TextField,
   type Unravel,
 } from "@unravel/engine";
+import { ConnectedExpansion } from "./ConnectedExpansion";
 import { ConnectionPicker } from "./ConnectionPicker";
 import css from "./App.module.css";
 
@@ -235,6 +244,16 @@ function RecordInspector({
   const policy = definition.details?.policy ?? "inspect";
   const stored = graph.current!.graph.getEntity(card.key);
   const present = !!stored;
+  const engine = graph.current!;
+  const [revision, update] = useState(0);
+  useEffect(
+    () => engine.on("historyChanged", () => update((v) => v + 1)),
+    [engine],
+  );
+  const groups = useMemo(
+    () => connectedGroups(engine, config, { type, id }),
+    [engine, config, type, id, revision],
+  );
   const entity = stored ?? card.source;
   const [detail, setDetail] = useState<Entity>();
   const [state, setState] = useState<"idle" | "loading" | "failed" | "ready">(
@@ -317,13 +336,29 @@ function RecordInspector({
           <div className={css.actions}>
             <small>Explore connections</small>
             {Object.entries(definition.actions).map(([name, action]) => (
-              <ConnectionPicker
-                key={name}
-                config={config}
-                engine={graph.current!}
-                session={graph.current!.expansion(config, card.key, name)}
-                label={action.label ?? name}
-              />
+              <Fragment key={name}>
+                <ConnectionPicker
+                  config={config}
+                  engine={graph.current!}
+                  session={graph.current!.expansion(config, card.key, name)}
+                  label={action.label ?? name}
+                />
+                {[...(groups.get(name) ?? [])].map(([targetType, targets]) => (
+                  <ConnectedExpansion
+                    key={JSON.stringify([
+                      type,
+                      id,
+                      targetType,
+                      targets.map((e) => e.key.id),
+                    ])}
+                    engine={engine}
+                    config={config}
+                    group={action.label ?? name}
+                    targets={targets}
+                    type={targetType}
+                  />
+                ))}
+              </Fragment>
             ))}
           </div>
         )
