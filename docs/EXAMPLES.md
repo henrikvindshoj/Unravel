@@ -91,3 +91,11 @@ Open **Direct transfers** in the details for U101. The first ten transfers appea
 - Reopen the list and uncheck a transfer marked **On canvas**. Choose **Remove** to remove that connection. If you also checked new transfers, **Apply changes** commits both operations together.
 - The inspected card, pinned cards and cards with other connections stay on the canvas. Unpinned endpoints left without connections are removed. These changes affect only the workspace.
 - **Cancel** or Escape discards pending selections. **Undo** reverses the last confirmed change. Right-click expansion adds a page immediately and tracks its own position.
+
+## Filter loaded connections
+
+Open **Outgoing payments** for U101. **All fields** searches text in displayed labels, scalar fields on the related records and links, and nested values referenced by configured properties or templates. Plain text matches part of a value, ignoring case. With wildcards the pattern matches the whole value. Use `?` for one character and `*` for zero or more. For example, `A?ice*` finds Alice Holm and Alice Berg.
+
+Choose a field for more precise comparisons. Numeric JSON values support equal, greater, less and inclusive comparisons. Try **Amount** → **Greater than** → **5000**. ISO dates and timestamps support on, before, after and inclusive day comparisons. The comparison uses the calendar date written in the record. Mixed types and numeric strings are treated as text.
+
+Filtering runs locally. **Load more** applies the same filter to the next batch. **Select matches** and **Add matches** affect only matching rows. Earlier selections remain pending even if hidden, and the explorer shows their count. Clear the filter to review all pending changes before applying them.

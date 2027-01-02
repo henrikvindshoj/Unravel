@@ -197,3 +197,56 @@ test("browse three batches before choosing two transfers, then remove and undo",
   await expect(status).toHaveText("3 entities · 2 connections");
   expect(offsets).toEqual([0, 10, 20]);
 });
+
+test("filter loaded payments by receiver, amount and day, retaining hidden edits", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?banking");
+  await page.getByRole("searchbox").fill("U101");
+  await page.getByRole("button", { name: /^U101 ·/ }).click();
+  const open = page.getByRole("button", { name: /^Outgoing payments/ });
+  await open.click();
+  const group = page.getByRole("group", { name: "Outgoing payments" });
+  const field = group.getByLabel("Filter field");
+  const compare = group.getByLabel("Comparison");
+  const query = group.getByLabel("Filter loaded connections");
+  const button = (name: string) =>
+    group.getByRole("button", { name, exact: true });
+  const status = page.getByRole("status");
+  await query.fill("A?ice*");
+  await expect(group.getByText("3 of 10")).toBeVisible();
+  await group.getByRole("checkbox", { name: /P401/ }).check();
+  await field.selectOption("amount");
+  await compare.selectOption("gt");
+  await query.fill("5000");
+  await expect(group.getByText("3 of 10")).toBeVisible();
+  await button("Load more").click();
+  await expect(group.getByText("6 of 17")).toBeVisible();
+  await expect(group.getByText(/1 pending change outside/)).toBeVisible();
+  await expect(status).toHaveText("7 entities · 6 connections");
+  await info.attach("Amount threshold", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  });
+  await field.selectOption("date");
+  await compare.selectOption("lt");
+  await query.fill("2026-01-03");
+  await expect(group.getByText("1 of 17")).toBeVisible();
+  await expect(group.getByRole("checkbox", { name: /P401/ })).toBeChecked();
+  await button("Clear filter").click();
+  await query.fill("U-nknown*");
+  await expect(group.getByText("No loaded connections match.")).toBeVisible();
+  await query.fill("P5??");
+  await group.getByRole("checkbox", { name: /Select matches/ }).check();
+  await button("Add selected (3)").click();
+  await expect(status).toHaveText("10 entities · 9 connections");
+  await open.click();
+  await query.fill("P5??");
+  await group.getByRole("checkbox", { name: /Select matches/ }).uncheck();
+  await button("Remove (2)").click();
+  await expect(status).toHaveText("8 entities · 7 connections");
+  await open.click();
+  await query.fill("P401");
+  await expect(group.getByRole("checkbox", { name: /P401/ })).toBeChecked();
+});
