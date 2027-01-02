@@ -115,6 +115,7 @@ for (const prefix of ["/", "/Unravel/"]) {
       await page.getByRole("searchbox").fill("U101");
       await page.getByRole("button", { name: /^U101 ·/ }).click();
       await page.getByRole("button", { name: /^Outgoing payments/ }).click();
+      await page.getByRole("button", { name: /^Add all/ }).click();
       await expect(page.getByRole("status")).toHaveText(
         "17 entities · 16 connections",
       );

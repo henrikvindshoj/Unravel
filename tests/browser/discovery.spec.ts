@@ -38,6 +38,7 @@ for (const motion of ["reduce", "no-preference"] as const) {
         await expect(button("Replay layout")).toBeVisible();
       }
       await page.getByRole("button", { name: /^Device and address/ }).click();
+      await page.getByRole("button", { name: /^Add all/ }).click();
       await expect(counts).toHaveText("4 entities · 3 connections");
       if (motion === "no-preference") {
         await expect(canvas).toHaveAttribute("data-emphasis", "yes");

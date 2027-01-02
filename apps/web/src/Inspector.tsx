@@ -10,7 +10,7 @@ import {
   type TextField,
   type Unravel,
 } from "@unravel/engine";
-import { Expansion } from "./Expansion";
+import { ConnectionPicker } from "./ConnectionPicker";
 import css from "./App.module.css";
 
 export type { Inspection };
@@ -317,12 +317,11 @@ function RecordInspector({
           <div className={css.actions}>
             <small>Explore connections</small>
             {Object.entries(definition.actions).map(([name, action]) => (
-              <Expansion
+              <ConnectionPicker
                 key={name}
-                name={name}
                 config={config}
-                graph={graph}
-                source={card.key}
+                engine={graph.current!}
+                session={graph.current!.expansion(config, card.key, name)}
                 label={action.label ?? name}
               />
             ))}
