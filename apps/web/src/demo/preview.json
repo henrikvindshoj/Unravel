@@ -76,6 +76,7 @@
           "api": "demo",
           "endpoint": "/customers/{{id}}/transfers",
           "label": "Direct transfers",
+          "pagination": { "type": "local", "size": 10 },
           "map": {
             "entities": {
               "receiver": {

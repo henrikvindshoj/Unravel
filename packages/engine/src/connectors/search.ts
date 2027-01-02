@@ -133,7 +133,7 @@ export async function prepareResults(
 }
 
 // Compare against visible records at commit time after all requests have settled.
-export function commitResults(
+export function additionEdits(
   engine: Unravel,
   results: readonly SearchResult[],
 ) {
@@ -145,6 +145,13 @@ export function commitResults(
   for (const relationship of relationships)
     if (!engine.graph.getRelationship(relationship))
       edits.push({ operation: "upsertRelationship", relationship });
+  return edits;
+}
+export function commitResults(
+  engine: Unravel,
+  results: readonly SearchResult[],
+) {
+  const edits = additionEdits(engine, results);
   if (edits.length) engine.graph.batch(edits);
   return edits.length;
 }

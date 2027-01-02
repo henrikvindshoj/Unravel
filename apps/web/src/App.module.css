@@ -1021,6 +1021,7 @@
   font-size: 12px;
 }
 .choiceList {
+  position: relative;
   max-height: min(28dvh, 230px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -1055,4 +1056,10 @@
 }
 .details .choiceFooter button:nth-child(2):hover {
   filter: brightness(0.93);
+}
+
+.removalNote {
+  font-size: 12px;
+  padding: 3px 7px;
+  color: var(--fg);
 }
