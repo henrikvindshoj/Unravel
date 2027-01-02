@@ -16,9 +16,15 @@ import {
 import css from "./App.module.css";
 
 type Session = ReturnType<Unravel["expansion"]>;
-type Preview = ReturnType<Session["preview"]>;
+type Preview = Pick<
+  ReturnType<Session["preview"]>,
+  "more" | "apply" | "signal" | "cancel"
+>;
 
-function describe(config: Configuration, choice: SearchResult) {
+function describe(
+  config: Configuration,
+  choice: SearchResult & { origin?: { id: string } },
+) {
   const link = choice.relationships[0];
   const cards = choice.entities.map((entity) =>
     describeCard(entity, config.entities[entity.key.type]!),
@@ -34,7 +40,9 @@ function describe(config: Configuration, choice: SearchResult) {
     .filter(Boolean)
     .join(" · ");
   return {
-    title: title || relation || link?.key.id,
+    title:
+      (choice.origin ? choice.origin.id + " → " : "") +
+      (title || relation || link?.key.id || ""),
     detail: title ? detail : link?.key.id,
   };
 }
@@ -44,9 +52,13 @@ export function ConnectionPicker({
   session,
   config,
   label,
+  combined = false,
+  disabled = false,
 }: {
+  combined?: boolean;
+  disabled?: boolean;
   engine: Unravel;
-  session: Session;
+  session: { preview: () => Preview };
   config: Configuration;
   label: string;
 }) {
@@ -54,7 +66,7 @@ export function ConnectionPicker({
   const current = useRef<Preview | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<"load" | "apply">();
+  const [error, setError] = useState<"load" | "apply" | "all">();
   const [rows, setRows] = useState<SearchResult[]>([]);
   const [filter, setFilter] = useState(emptyFilter);
   const { fields, records } = useMemo(
@@ -102,10 +114,10 @@ export function ConnectionPicker({
       current.current = null;
       preview?.cancel();
     };
-  }, [engine, session]);
+  }, [engine, combined ? config : session]);
   function close() {
     setFilter(emptyFilter);
-    if (busy || error || current.current?.signal.aborted) {
+    if (combined || busy || error || current.current?.signal.aborted) {
       current.current?.cancel();
       current.current = null;
       setRows([]);
@@ -118,7 +130,7 @@ export function ConnectionPicker({
     setBusy(false);
     trigger.current?.focus({ preventScroll: true });
   }
-  async function load() {
+  async function load(everyPage = false) {
     trigger.current?.focus({ preventScroll: true });
     setOpen(true);
     setBusy(true);
@@ -126,7 +138,28 @@ export function ConnectionPicker({
     let preview = current.current;
     try {
       if (!preview) current.current = preview = session.preview();
-      const page = await preview.more();
+      let page = await preview.more();
+      if (everyPage) {
+        while (page.hasMore) {
+          const previous = page.loaded;
+          page = await preview.more();
+          if (page.hasMore && previous === page.loaded)
+            throw new Error("No new connections.");
+        }
+        const add = page.choices.flatMap((row, i) =>
+          onCanvas(row) ? [] : [i],
+        );
+        if (add.length) {
+          const changes = await preview.apply(add, []);
+          if (current.current !== preview) return;
+          preview.cancel();
+          current.current = null;
+          setOpen(false);
+          if (changes) engine.fitToScreen();
+          setBusy(false);
+          return;
+        }
+      }
       if (current.current !== preview) return;
       firstNew.current = rows.length;
       setRows(page.choices);
@@ -137,17 +170,25 @@ export function ConnectionPicker({
       );
       setMore(page.hasMore);
     } catch {
-      if (current.current === preview) setError("load");
+      if (current.current === preview) {
+        if (everyPage) {
+          preview?.cancel();
+          current.current = null;
+          setBusy(false);
+        }
+        setError(everyPage ? "all" : "load");
+      }
     } finally {
       if (current.current === preview) setBusy(false);
     }
   }
-  const existing = (open ? rows : []).map((row) => {
+  function onCanvas(row: SearchResult) {
     const link = row.relationships[0];
     return !!(link
       ? engine.graph.getRelationship(link)
       : engine.graph.getEntity(row.entities[0]!.key));
-  });
+  }
+  const existing = (open ? rows : []).map(onCanvas);
   const selected = existing.map((on, i) => overrides.get(i) ?? on);
   const available = existing.flatMap((on, i) => (on ? [] : [i]));
   const additions = available.filter((i) => selected[i]);
@@ -155,7 +196,9 @@ export function ConnectionPicker({
   const pendingRemoval = removals.length > 0;
   useEffect(() => {
     if (open && !busy)
-      trigger.current?.parentElement?.scrollIntoView({ block: "nearest" });
+      trigger.current
+        ?.closest("." + css.picker)
+        ?.scrollIntoView({ block: "nearest" });
   }, [open, busy, pendingRemoval, filtering, visible.length]);
   const all = visible.length > 0 && visible.every((i) => selected[i]);
   const shown = visible.filter((i) => !existing[i]);
@@ -189,6 +232,12 @@ export function ConnectionPicker({
       setFilter(emptyFilter);
       setOpen(false);
       trigger.current?.focus({ preventScroll: true });
+      if (combined) {
+        preview.cancel();
+        current.current = null;
+        setRows([]);
+        setMore(false);
+      }
       if (needsFit) engine.fitToScreen();
     } catch {
       if (current.current === preview) {
@@ -208,20 +257,38 @@ export function ConnectionPicker({
         }
       }}
     >
-      <button
-        ref={trigger}
-        className={css.expand}
-        aria-expanded={open}
-        onClick={() =>
-          open ? close() : current.current ? setOpen(true) : void load()
-        }
-      >
-        {label}
-        <span>
-          {count && !open ? count + " " : ""}
-          <span aria-hidden="true">{open ? "−" : "＋"}</span>
-        </span>
-      </button>
+      {combined ? (
+        <div className={css.choiceFooter}>
+          <button
+            ref={trigger}
+            disabled={disabled}
+            aria-expanded={open}
+            onClick={() => (open ? close() : void load())}
+          >
+            {open ? "Back" : "Preview"}
+          </button>
+          {!open && (
+            <button disabled={disabled} onClick={() => void load(true)}>
+              Expand all
+            </button>
+          )}
+        </div>
+      ) : (
+        <button
+          ref={trigger}
+          className={css.expand}
+          aria-expanded={open}
+          onClick={() =>
+            open ? close() : current.current ? setOpen(true) : void load()
+          }
+        >
+          {label}
+          <span>
+            {count && !open ? count + " " : ""}
+            <span aria-hidden="true">{open ? "−" : "＋"}</span>
+          </span>
+        </button>
+      )}
       {open && (
         <div role="group" aria-label={label} className={css.choices}>
           {rows.length > 0 && (
@@ -307,7 +374,10 @@ export function ConnectionPicker({
                     setOverrides(
                       new Map([
                         ...overrides,
-                        ...visible.map((i) => [i, !all] as const),
+                        ...visible.map(
+                          (i) =>
+                            [i, (combined && existing[i]) || !all] as const,
+                        ),
                       ]),
                     )
                   }
@@ -352,7 +422,7 @@ export function ConnectionPicker({
                     <label key={i} className={css.choice}>
                       <input
                         type="checkbox"
-                        disabled={busy}
+                        disabled={busy || (combined && onCanvas)}
                         checked={selected[i] ?? false}
                         onChange={() =>
                           setOverrides(new Map(overrides).set(i, !selected[i]))
@@ -388,6 +458,10 @@ export function ConnectionPicker({
             <div aria-live="polite">Working…</div>
           ) : error === "apply" ? (
             <div role="alert">Couldn’t apply changes. Try again.</div>
+          ) : error === "all" ? (
+            <button onClick={() => void load(true)}>
+              Couldn’t expand all · Retry
+            </button>
           ) : error ? (
             <button onClick={() => void load()}>
               Couldn’t load connections · Retry

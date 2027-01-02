@@ -99,3 +99,13 @@ Open **Outgoing payments** for U101. **All fields** searches text in displayed l
 Choose a field for more precise comparisons. Numeric JSON values support equal, greater, less and inclusive comparisons. Try **Amount** → **Greater than** → **5000**. ISO dates and timestamps support on, before, after and inclusive day comparisons. The comparison uses the calendar date written in the record. Mixed types and numeric strings are treated as text.
 
 Filtering runs locally. **Load more** applies the same filter to the next batch. **Select matches** and **Add matches** affect only matching rows. Earlier selections remain pending even if hidden, and the explorer shows their count. Clear the filter to review all pending changes before applying them.
+
+## Expand one more level
+
+Find Peter Larsen (U183) in the banking preview. Add his **Outgoing payments** above DKK 5000. Under **Outgoing payments**, choose **Expand** beside **Payment · 5 on canvas**. Leave all five checked or choose a subset, then check **Receiving customer**, **Receiving company** or both.
+
+- **Preview** loads one page per selected payment and action. Filter the combined list, load more or add selected rows. Each row starts with the payment ID. Existing links stay checked.
+- **Expand all** follows all pages for the selected actions. This can make many requests. Cancel before completion to leave the graph unchanged.
+- Both paths stop after one level. Shared receivers appear once with separate links. One **Undo** reverses the addition.
+
+The group includes matching links anywhere on the canvas, including outside the viewport. It excludes payments that were only previewed. Unravel matches the configured link type, direction and endpoint types, so actions with identical mappings share a group of candidates. Each expandable target type has its own control.

@@ -1,5 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { Unravel, type Configuration } from "../packages/engine/src/index";
+import {
+  Unravel,
+  connectedGroups,
+  connectedPreview,
+  type Configuration,
+} from "../packages/engine/src/index";
 import { bankingPreview, configuration } from "../apps/web/src/demo/preview";
 
 const preview = bankingPreview();
@@ -193,4 +198,80 @@ it("keeps a shared device until its last link is removed", async () => {
   expect(engine.graph.getEntity(other)).toBeDefined();
   engine.undo();
   expect(engine.graph.getEntity(device)).toBeDefined();
+});
+
+it("groups only matching canvas edges and expands multiple actions as one undo", async () => {
+  const { engine, payments } = setup();
+  await payments.loadMore();
+  const first = { type: "payment", id: "P401" };
+  engine.graph.upsertRelationship({
+    key: { type: "Sent", id: "reverse" },
+    from: first,
+    to: parent,
+    record: {},
+  });
+  const groups = connectedGroups(engine, config, parent);
+  const targets = groups.get("payments")!.get("payment")!;
+  expect(targets).toHaveLength(10);
+  const before = engine.graph.snapshot();
+  const batch = connectedPreview(
+    engine,
+    config,
+    targets.map((e) => e.key),
+    ["customer", "company"],
+  );
+  const page = await batch.more();
+  expect(engine.graph.snapshot()).toEqual(before);
+  expect(page.choices).toHaveLength(10);
+  expect(new Set(page.choices.map((c) => c.origin.id)).size).toBe(10);
+  await batch.apply(
+    page.choices.map((_, i) => i),
+    [],
+  );
+  expect(engine.graph.snapshot().relationships.length).toBe(
+    before.relationships.length + 10,
+  );
+  engine.undo();
+  expect(engine.graph.snapshot()).toEqual(before);
+});
+
+it("keeps stable choices across pages and cancels without committing", async () => {
+  const { engine } = setup();
+  const batch = connectedPreview(
+    engine,
+    config,
+    [parent],
+    ["payments", "transfers"],
+  );
+  const first = await batch.more();
+  expect(first.choices).toHaveLength(20);
+  const second = await batch.more();
+  expect(second.choices).toHaveLength(30);
+  expect(second.choices.slice(0, 20)).toEqual(first.choices);
+  expect(second.hasMore).toBe(false);
+  batch.cancel();
+  await expect(batch.apply([24], [])).rejects.toThrow();
+  expect(engine.graph.snapshot().relationships).toHaveLength(0);
+});
+
+it("retries the failed source only and keeps both links to a shared device", async () => {
+  const { engine, calls } = setup();
+  const other = { type: "customer", id: "U103" };
+  const batch = connectedPreview(
+    engine,
+    config,
+    [parent, other],
+    ["connections"],
+  );
+  calls.mockResolvedValueOnce({ status: 200, data: [{}] });
+  await expect(batch.more()).rejects.toThrow();
+  expect(engine.graph.snapshot().relationships).toHaveLength(0);
+  const page = await batch.more();
+  expect(calls).toHaveBeenCalledTimes(3);
+  const deviceRows = page.choices.flatMap((row, i) =>
+    row.entities[0]?.key.id === "D001" ? [i] : [],
+  );
+  expect(deviceRows).toHaveLength(2);
+  expect(await batch.apply(deviceRows, [])).toBe(3);
+  expect(engine.graph.snapshot().relationships).toHaveLength(2);
 });

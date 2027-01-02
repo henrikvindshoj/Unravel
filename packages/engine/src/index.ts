@@ -424,3 +424,4 @@ export {
   addSearchResults,
   type SearchResult,
 } from "./connectors/search.js";
+export { connectedGroups, connectedPreview } from "./connectors/connected.js";
